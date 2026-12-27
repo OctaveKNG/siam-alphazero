@@ -22,6 +22,8 @@ The game opens in your browser. **English** is the default language. Use the glo
 
 **Elephants go first.** Pick a red dot on the edge, then an arrow to tell your elephant which way to face. Open **Rules** and try turning the rhino until you can push two rocks at once. Your game will be right where you left it.
 
+Playing with a friend? Choose [**Two players**](docs/play.md#share-the-board) in the bot’s menu to share the board. Watch which animal gets the crown when the rock falls.
+
 ## Meet the bots
 
 Start with **Trompinou**, take on **Pousse-Caillou**, then see if you can get past **Éléphantôme**. The crown belongs to **RhinocéRoche**. Give a bot **32** simulations for a quick reply or **512** to let it think.

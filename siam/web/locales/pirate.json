@@ -33,6 +33,12 @@
   "champion": "Amiral",
   "model": "Navire",
   "player": "Équipage",
+  "localGame": "Deux pirates",
+  "localPlayer": "Pirate {n}",
+  "localTurn": "{name} à la barre",
+  "sideWins": "Butin aux {name} !",
+  "replayVictory": "Revoir le triomphe",
+  "showBoard": "Revoir le pont",
   "switchPlayer": "Changer de matelot",
   "reserve": "À bord, {n} sur 5",
   "simulations": "Simulations",
@@ -139,7 +145,7 @@
   "elephantWins": "L’éléphant rafle l’or",
   "elephantReason": "Le rhino regarde au nord. On l’ignore et on tombe sur l’éléphant.",
   "botsQ": "Qui prend la barre ?",
-  "botGuide": "Ouvre le menu de chaque animal. Choisis « Toi » pour prendre la barre ou un bot pour le laisser jouer. Changer de matelot relance la bataille.",
+  "botGuide": "Ouvre le menu de chaque animal. Choisis « Toi » pour prendre la barre ou un bot pour le laisser jouer. Changer de matelot relance la bataille. Choisis « Deux pirates » dans le menu du bot pour jouer sur le même pont. Reculer annule alors un seul coup.",
   "budgetGuide": "Plus un bot a de simulations, plus il explore de coups. Choisis 32 pour filer vite ou 512 pour le laisser réfléchir.",
   "duelGuide": "Choisis deux bots puis « En avant » pour voir le duel. « Un coup » fait avancer pas à pas. Après 200 coups sans vainqueur, c’est égalité. Avec un humain à la barre, pas de limite."
 }

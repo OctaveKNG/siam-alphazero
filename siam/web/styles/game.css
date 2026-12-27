@@ -79,7 +79,9 @@ h3,summary{font-size:var(--sub)}
 .profile[aria-pressed=true] small{color:inherit}
 .mark{width:14px}
 .mark svg{width:100%}
-.profile:focus-visible{outline-offset:-3px}
+.profile:focus-visible,.localPlay:focus-visible{outline-offset:-3px}
+.localPlay{border:0;border-top:1px solid var(--line);margin-top:4px;padding:10px 12px 6px;width:100%;font-size:20px}
+.localPlay:hover:enabled{color:var(--red)}
 #duel .actions{margin-bottom:13px}
 #duel .actions svg{width:16px;height:16px;fill:currentColor;shape-rendering:crispEdges}
 .speed{margin-top:16px}
@@ -123,6 +125,11 @@ h3,summary{font-size:var(--sub)}
 .motion .piece{display:grid;place-items:center;will-change:transform,opacity}
 .motion .path{background:#c43a3a61}
 .motion .dust{background:var(--red)}
+#board.celebrating button.last{box-shadow:none}
+#board .crowned svg{visibility:hidden}
+#victory{position:absolute;inset:0;z-index:3;display:block;width:100%;height:100%;padding:0;border:0;background:transparent}
+#victory:focus-visible{outline-offset:-3px}
+#victory canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 
 aside{grid-area:rail;min-width:0}
 #status{margin-top:21px}

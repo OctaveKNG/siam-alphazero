@@ -18,7 +18,8 @@ function sprite(id,art,mirror=true,inks=palette){
   }
  })
  const colors=Object.entries(paths).map(([code,d])=>'<path fill="'+inks[code]+'" d="'+d+'"/>')
- return '<g id="'+id+'" shape-rendering="crispEdges">'+colors.join('')+'</g>'
+ const width=mirror?rows[0].length*2-1:rows[0].length
+ return '<g id="'+id+'" data-width="'+width+'" data-height="'+rows.length+'" shape-rendering="crispEdges">'+colors.join('')+'</g>'
 }
 $('sprites').innerHTML=sprite('elephant',`
 .........kkk

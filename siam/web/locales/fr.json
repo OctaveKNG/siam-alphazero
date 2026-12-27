@@ -33,6 +33,12 @@
   "champion": "Champion",
   "model": "Modèle",
   "player": "Joueur",
+  "localGame": "Deux joueurs",
+  "localPlayer": "Joueur {n}",
+  "localTurn": "{name}, à vous",
+  "sideWins": "Les {name} gagnent !",
+  "replayVictory": "Revoir la victoire",
+  "showBoard": "Voir le plateau final",
   "switchPlayer": "Changer de joueur",
   "reserve": "Réserve {n} sur 5",
   "simulations": "Simulations",
@@ -139,7 +145,7 @@
   "elephantWins": "L’éléphant gagne",
   "elephantReason": "Le rhinocéros regarde vers le haut. Seul l’éléphant pousse vers la droite.",
   "botsQ": "Comment choisir les joueurs ?",
-  "botGuide": "Ouvre le menu près de chaque animal. Choisis « Toi » pour jouer ce camp, ou un bot pour le laisser jouer. Changer de joueur lance une nouvelle partie.",
+  "botGuide": "Ouvre le menu près de chaque animal. Choisis « Toi » pour jouer ce camp, ou un bot pour le laisser jouer. Changer de joueur lance une nouvelle partie. Choisis « Deux joueurs » dans le menu du bot pour jouer à deux sur cet écran. Annuler retire alors un seul coup.",
   "budgetGuide": "Plus un bot a de simulations, plus il explore de coups avant de jouer. Choisis 32 pour une réponse rapide ou 512 pour le laisser réfléchir davantage.",
   "duelGuide": "Pour observer un duel, choisis deux bots puis « Lancer ». « Un coup » permet d’avancer pas à pas. Après 200 demi-coups sans victoire, le duel est nul. Contre un humain, il n’y a pas de limite."
 }

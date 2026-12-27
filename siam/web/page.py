@@ -4,7 +4,7 @@ import base64
 import json
 
 WEB = Path(__file__).parent
-SCRIPTS = ("i18n", "art", "players", "motion", "ranking", "guide", "game")
+SCRIPTS = ("i18n", "art", "players", "motion", "summit", "ranking", "guide", "game")
 
 
 def render_page():

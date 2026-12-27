@@ -1,6 +1,8 @@
 const defaults=[0,32,32,128,512], seats=[0,4], levels=[0,512]
 let roster=[], running=false, pace=1, timer=0, revision=0, moving=false
 const duel=()=>me<0
+const twoPlayers=()=>seats[0]===0&&seats[1]===0
+const playerName=p=>twoPlayers()?t('localPlayer',{n:p+1}):botNames[seats[p]]
 const over=()=>state.winner!==null||(duel()&&state.moves.length>=200)
 const modelFor=p=>roster[seats[p]]
 
@@ -58,18 +60,19 @@ function mountPlayers(){
  for(const p of [0,1]){
   const el=$(p===(me===1?1:0)?'bottom':'top'), id=seats[p]
   const choices=roster.map((bot,i)=>'<button class="profile" data-profile="'+i+'" aria-pressed="'+(i===id)+'">'+
-   avatars[i]+'<b>'+botNames[i]+'</b><small>'+rankLabel(i)+'</small><span class="mark">'+(i===id?check:'')+'</span></button>').join('')
+   avatars[i]+'<b>'+(!i&&twoPlayers()?playerName(p):botNames[i])+'</b><small>'+rankLabel(i)+'</small><span class="mark">'+(i===id?check:'')+'</span></button>').join('')
+  const localChoice=id&&!seats[1-p]?'<button class="localPlay">'+t('localGame')+'</button>':''
   const budget='<div class="budget"><small>'+t('simulations')+'</small><div class="segments" role="group" aria-label="'+t('simulations')+' · '+names[p]+'">'+
    [32,128,512].map(n=>'<button data-sims="'+n+'" aria-pressed="'+(levels[p]===n)+'">'+n+'</button>').join('')+'</div></div>'
   el.dataset.side=p
   el.classList.toggle('herd',p===0)
   el.innerHTML='<div class="camp">'+crest(p)+'<div><b>'+names[p]+'</b><span class="reserve" role="img"></span></div></div>'+
    '<div class="picker"><button class="pick" aria-expanded="false" aria-controls="choices'+p+'">'+avatars[id]+
-   '<span class="identity"><b>'+botNames[id]+'</b>'+(id?'<small>'+rankLabel(id)+'</small>':'')+'</span>'+chevron+'</button>'+
-   '<div class="sheet" role="group" aria-label="'+t('player')+' · '+names[p]+'" id="choices'+p+'" hidden>'+choices+'</div></div>'+(id?budget:'')
+   '<span class="identity"><b>'+playerName(p)+'</b>'+(id?'<small>'+rankLabel(id)+'</small>':'')+'</span>'+chevron+'</button>'+
+   '<div class="sheet" role="group" aria-label="'+t('player')+' · '+names[p]+'" id="choices'+p+'" hidden>'+choices+localChoice+'</div></div>'+(id?budget:'')
   const box=el.querySelector('.picker'),pick=box.querySelector('.pick'),sheet=box.querySelector('.sheet')
-  pick.title=modelLabel(id)
-  pick.setAttribute('aria-label',names[p]+' · '+botNames[id]+' '+rankLabel(id)+' · '+t('switchPlayer'))
+  pick.title=twoPlayers()?playerName(p):modelLabel(id)
+  pick.setAttribute('aria-label',names[p]+' · '+playerName(p)+' '+rankLabel(id)+' · '+t('switchPlayer'))
   pick.onclick=()=>{
    if(!sheet.hidden){closePicker(true);return}
    if(running)pause()
@@ -87,8 +90,17 @@ function mountPlayers(){
    buttons[e.key==='Home'?0:e.key==='End'?n-1:(i+(e.key==='ArrowDown'?1:-1)+n)%n].focus({preventScroll:true})
   }
   for(const item of sheet.children){
+   if(item.classList.contains('localPlay')){
+    item.onclick=()=>{
+     closePicker(true)
+     if(busy)return
+     seats[p]=0;levels[p]=0;me=0
+     start()
+    }
+    continue
+   }
    const next=+item.dataset.profile
-   item.title=modelLabel(next)+(next===id?'':' · '+t('new'))
+   item.title=(!next&&twoPlayers()?playerName(p):modelLabel(next))+(next===id?'':' · '+t('new'))
    item.onclick=()=>{
     closePicker(true)
     if(id===next||busy)return
@@ -123,7 +135,7 @@ function controls(){
  $('toggle').querySelector('span').textContent=t(running?'pause':state.moves.length?'resume':'start')
  for(const [i,icon] of $('toggle').querySelectorAll('svg').entries())icon.toggleAttribute('hidden',running?i===0:i===1)
  $('step').disabled=running||busy||done
- for(const item of document.querySelectorAll('.pick,.profile'))item.disabled=moving||(busy&&!running)
+ for(const item of document.querySelectorAll('.pick,.profile,.localPlay'))item.disabled=moving||(busy&&!running)
  for(const el of document.querySelectorAll('.player')){
   const p=+el.dataset.side
   const n=state.board.filter(c=>c>=2&&Math.floor((c-2)/4)===p).length

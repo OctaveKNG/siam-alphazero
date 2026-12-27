@@ -35,6 +35,16 @@ The menus offer up to four bots. If a preferred model is missing, the game uses 
 
 Hover over a portrait to see the model number and its rating, if available. **Rankings** marks the models in play. Each bot keeps the same model for the entire game, even after an undo. If the arena crowns a new champion, RhinocéRoche switches at the start of your next game.
 
+## Share the board
+
+Open the bot’s portrait menu and choose **Two players** to play on the same screen. Player 1 controls the elephants and Player 2 controls the rhinos. Pass the turn after each move. **Undo** takes back one move. Choose a bot in either menu to return to a single-player game.
+
+## Watch the winning move
+
+A dotted line leads from the rock’s exit to the animal that earned the win. That animal receives a crown on its square and becomes the emblem on the summit flag. The winning bot or your controller holds the flag. In a two-player game the flag stands on its own.
+
+Click the scene or press **Escape** to see the final position. **Replay victory** shows the celebration again. If your device requests reduced motion, the game shows two still frames. Draws skip the celebration.
+
 ## Watch a bot duel
 
 Choose a bot on each side and press **Start**. Press **Pause** to study a position or **One move** to advance a single turn.

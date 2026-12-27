@@ -16,7 +16,7 @@ function option(text,fn){
 }
 function render(){
  const {board,moves,winner}=state, end=over()
- const humanTurn=!duel()&&!busy&&!end&&moves.length%2===me
+ const humanTurn=!busy&&!end&&!seats[moves.length%2]
  const legal=humanTurn?state.legal:[]
  $('count').textContent=end?t('finish'):t('turn')+' '+String(moves.length+1).padStart(2,'0')
  controls()
@@ -29,10 +29,10 @@ function render(){
   const mine=(n-1)%2===me
   const idx=document.createElement('span'),who=document.createElement('b')
   idx.className='turnIndex';idx.textContent=String(n).padStart(2,'0')
-  if(duel()){
+  if(duel()||twoPlayers()){
    const p=(n-1)%2
    who.innerHTML=crest(p)
-   who.title=names[p]+' · '+botNames[seats[p]]
+   who.title=names[p]+' · '+playerName(p)
    who.setAttribute('aria-label',who.title)
   }else{who.className=mine?'mine':'';who.textContent=mine?t('you'):t('bot')}
   const parsed=parse(m),action=document.createElement('span'),coordinates=document.createElement('span')
@@ -41,7 +41,7 @@ function render(){
   div.append(idx,who,action,coordinates);$('log').append(div)
  })
  if(!moves.length)$('log').textContent=t('emptyLog')
- withArrows($('lastMove'),!duel()&&last&&last.k.includes('push')?((moves.length-1)%2===me?t('you'):t('bot'))+' · '+last.desc:'')
+ withArrows($('lastMove'),!duel()&&!twoPlayers()&&last&&last.k.includes('push')?((moves.length-1)%2===me?t('you'):t('bot'))+' · '+last.desc:'')
  $('board').replaceChildren()
  for(let j=0;j<25;j++){
   const i=20-5*Math.floor(j/5)+j%5,c=board[i], el=document.createElement('button')
@@ -63,15 +63,18 @@ function render(){
   $('board').append(el)
  }
  $('options').replaceChildren()
+ if(winner!==null&&!busy)option(t('replayVictory'),victory.show)
  if(duel()){duelMessage();return}
  $('hint').className=''
  const ready=humanTurn&&src===null&&dst===null
  $('title').classList.toggle('ready',ready)
- $('title').textContent=ready?t('ready'):end?t(winner===me?'win':'loss'):!humanTurn?t('waiting'):
+ const turn=twoPlayers()?t('localTurn',{name:names[moves.length%2]}):t('ready')
+ const result=end?(twoPlayers()?victoryMessage(winner):t(winner===me?'win':'loss')):null
+ $('title').textContent=end?result:(ready||busy&&twoPlayers())?turn:!humanTurn?t('waiting'):
    dst!==null?t('square',{cell:coord(dst)}):t('animal',{cell:coord(src)})
  $('hint').classList.toggle('sr',ready&&moves.length>0)
  $('hint').textContent=end?names[winner]+' · '+t('moveCount',{n:moves.length})+'.':
-   !humanTurn?botNames[seats[1-me]]+' · '+levels[1-me]+' '+t('simulations').toLowerCase():
+   !humanTurn&&!twoPlayers()?botNames[seats[1-me]]+' · '+levels[1-me]+' '+t('simulations').toLowerCase():
    t(dst!==null?'confirm':src!==null?'select':moves.length<2?'chooseEdge':'choosePiece')
  if(!humanTurn)return
  if(src!==null&&dst===null){
@@ -87,9 +90,9 @@ async function request(moves,bot=0,opponent=null){
 }
 let budgets=[],pending=null
 $('copy').onclick=async()=>{
- const players=seats.map((id,p)=>({name:botNames[id],iteration:id?modelFor(p).iteration:null}))
- const text=JSON.stringify({engine:'solver-v3',iteration:duel()?null:modelFor(1-me).iteration,
-  human:duel()?null:me,players,simulations:budgets,moves:state.moves})
+ const players=seats.map((id,p)=>({name:playerName(p),iteration:id?modelFor(p).iteration:null}))
+ const text=JSON.stringify({engine:'solver-v3',iteration:duel()||twoPlayers()?null:modelFor(1-me).iteration,
+  human:duel()||twoPlayers()?null:me,players,simulations:budgets,moves:state.moves})
  try{
   await navigator.clipboard.writeText(text)
   const span=$('copy').querySelector('span')
@@ -109,11 +112,12 @@ function fail(retry){
 }
 function schedule(){
  clearTimeout(timer)
- if(over()||busy||state.moves.length%2===me)return
+ if(over()||busy||!seats[state.moves.length%2])return
  if(duel()&&!running)return
  timer=setTimeout(computer,duel()?900/pace:0)
 }
 async function start(){
+ victory.hide()
  clearTimeout(timer)
  const ticket=++revision
  busy=true;running=moving=false
@@ -137,6 +141,7 @@ async function start(){
 // A pause during search keeps the result for a single step or resume.
 // Never apply a response to a different position, player or search budget.
 async function update(history,sims,key){
+ victory.hide()
  const ticket=++revision
  busy=true;src=dst=null
  $('error').hidden=true
@@ -166,7 +171,12 @@ async function update(history,sims,key){
   if(over())running=false
   render()
   schedule()
- }catch(e){if(ticket===revision){console.error(e);fail(()=>update(history,sims,key))}}
+ }catch(e){
+  if(ticket===revision){console.error(e);fail(()=>update(history,sims,key))}
+  return
+ }
+ // A rendering problem after a win must never retry the completed move.
+ if(state.winner!==null)victory.show()
 }
 function computer(){
  if(busy||over())return
@@ -175,8 +185,8 @@ function computer(){
  update(state.moves,levels[p],modelFor(p).key)
 }
 function play(label){
- if(busy||duel()||state.moves.length%2!==me)return
- update([...state.moves,label],0,modelFor(1-me).key)
+ if(busy||over()||seats[state.moves.length%2])return
+ update([...state.moves,label],0,twoPlayers()?null:modelFor(1-me).key)
 }
 function pause(){
  if(!running)return
@@ -194,7 +204,8 @@ $('step').onclick=()=>{if(!running)computer()}
 $('new').onclick=$('again').onclick=start
 $('undo').onclick=()=>{
  clearTimeout(timer)
- update(state.moves.slice(0,-(state.moves.length%2===me?2:1)),0,modelFor(1-me).key)
+ const count=!twoPlayers()&&state.moves.length%2===me?2:1
+ update(state.moves.slice(0,-count),0,twoPlayers()?null:modelFor(1-me).key)
 }
 for(const button of document.querySelectorAll('[data-speed]')){
  button.onclick=()=>{

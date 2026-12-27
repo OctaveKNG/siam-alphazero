@@ -33,6 +33,12 @@
   "champion": "Campeón",
   "model": "Modelo",
   "player": "Jugador",
+  "localGame": "Dos jugadores",
+  "localPlayer": "Jugador {n}",
+  "localTurn": "Turno de {name}",
+  "sideWins": "¡Ganan los {name}!",
+  "replayVictory": "Repetir victoria",
+  "showBoard": "Ver tablero final",
   "switchPlayer": "Cambiar jugador",
   "reserve": "En reserva, {n} de 5",
   "simulations": "Simulaciones",
@@ -139,7 +145,7 @@
   "elephantWins": "Gana el elefante",
   "elephantReason": "El rinoceronte mira hacia arriba. Lo saltamos y llegamos al elefante.",
   "botsQ": "¿Cómo elijo a los jugadores?",
-  "botGuide": "Abre el menú junto a cada animal. Elige «Tú» para jugar con ese bando o selecciona un bot. Cambiar de jugador inicia una partida nueva.",
+  "botGuide": "Abre el menú junto a cada animal. Elige «Tú» para jugar con ese bando o selecciona un bot. Cambiar de jugador inicia una partida nueva. Elige Dos jugadores en el menú del bot para compartir el tablero. Deshacer retrocede un turno.",
   "budgetGuide": "Con más simulaciones, el bot explora más jugadas. Elige 32 para una respuesta rápida o 512 para darle más tiempo.",
   "duelGuide": "Para ver un duelo, elige dos bots y pulsa «Iniciar». Usa «Un turno» para avanzar paso a paso. Hay empate tras 200 jugadas sin victoria. Contra una persona no hay límite."
 }

@@ -25,6 +25,7 @@ function translate(){
  mountPlayers()
  // Keep the board under the motion layer intact while a move finishes.
  if(!moving)render()
+ victory.refresh()
  if(!$('error').hidden)$('title').textContent=t('interrupted')
  if(currentRanking){
   const stage=$('cupStage').value

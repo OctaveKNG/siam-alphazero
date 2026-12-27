@@ -77,6 +77,8 @@ class Players(unittest.TestCase):
         p.click("#toggle")
         p.wait_for_function("state.winner===0 && !running")
         self.assertEqual(self.calls, [("second", 32), ("champ", 128)] * 4 + [("second", 32)])
+        self.assertEqual(p.locator("#victory").get_attribute("data-holder"), "portrait2")
+        self.assertEqual(p.locator("#victory").get_attribute("data-emblem"), "elephant")
         self.assertTrue(p.locator("#step").is_disabled())
         self.assertTrue(p.locator("#toggle").is_disabled())
         p.click("#again")
@@ -147,3 +149,61 @@ class Players(unittest.TestCase):
         self.assertEqual(p.locator("#language").input_value(), "fr")
         self.assertEqual(p.locator("html").get_attribute("lang"), "fr")
         self.assertEqual(p.locator("#help").text_content(), "Règles")
+
+    def test_two_humans_win_with_an_opponents_push(self):
+        p = self.page
+        p.click("#top .pick")
+        p.click("#top .localPlay")
+        p.wait_for_function("twoPlayers() && !busy")
+        # A rhino pushes a forward-facing elephant behind the rock.
+        line = ["enter 2 0", "enter-push 2 0", "enter 0 0", "push 2 0",
+                "rotate 0 1", "push 7 0", "rotate 0 2", "push 12 0"]
+
+        def human(label):
+            self.assertTrue(p.evaluate("m => state.legal.includes(m)", label))
+            p.evaluate("m => play(m)", label)
+            p.wait_for_function("!busy")
+
+        for label in line:
+            human(label)
+        self.assertEqual(p.evaluate("state.winner"), 0)
+        self.assertEqual(p.locator("#victory").get_attribute("data-square"), "c5")
+        self.assertEqual(p.locator("#victory").get_attribute("data-emblem"), "elephant")
+        self.assertEqual(p.locator("#victory").get_attribute("data-holder"), "")
+        self.assertTrue(p.locator("#victory").is_visible())
+        p.click("#undo")
+        p.wait_for_function("!busy && state.moves.length===7")
+        self.assertTrue(p.locator("#victory").is_hidden())
+        self.assertEqual(p.locator("#board .crowned").count(), 0)
+        p.click("#undo")
+        p.wait_for_function("!busy && state.moves.length===6")
+        # The same push now wins for the rhino one square further back.
+        human("rotate 17 1")
+        human("push 12 0")
+        self.assertEqual(p.evaluate("state.winner"), 1)
+        self.assertEqual(p.locator("#victory").get_attribute("data-square"), "c4")
+        self.assertEqual(p.locator("#victory").get_attribute("data-emblem"), "rhino")
+        p.keyboard.press("Escape")
+        self.assertTrue(p.locator("#victory").is_hidden())
+        p.click("#options button")
+        self.assertTrue(p.locator("#victory").is_visible())
+        p.click("#victory")
+        self.assertEqual(p.evaluate("state.moves"), line[:6] + ["rotate 17 1", "push 12 0"])
+        self.assertEqual(self.calls, [])
+        self.pick("top", 1)
+        self.assertFalse(p.evaluate("twoPlayers()"))
+
+    def test_human_victory_and_replay_use_controller(self):
+        p = self.page
+        for move in ("enter 2 0", "move 2 7 0", "push 7 0", "push 12 0", "push 17 0"):
+            p.evaluate("m => play(m)", move)
+            p.wait_for_function("!busy && (over() || state.moves.length%2===0)")
+        win = p.locator("#victory")
+        self.assertEqual(win.get_attribute("data-holder"), "portrait0")
+        self.assertEqual(win.get_attribute("data-square"), "c5")
+        p.select_option("#language", "fr")
+        self.assertIn("Victoire", win.get_attribute("aria-label"))
+        p.click("#new")
+        p.wait_for_function("!busy && !state.moves.length")
+        self.assertTrue(win.is_hidden())
+        self.assertEqual(p.locator("#options button").count(), 0)

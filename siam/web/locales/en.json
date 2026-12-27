@@ -33,6 +33,12 @@
   "champion": "Champion",
   "model": "Model",
   "player": "Player",
+  "localGame": "Two players",
+  "localPlayer": "Player {n}",
+  "localTurn": "{name} to move",
+  "sideWins": "{name} win!",
+  "replayVictory": "Replay victory",
+  "showBoard": "Show final board",
   "switchPlayer": "Change player",
   "reserve": "In reserve {n} of 5",
   "simulations": "Simulations",
@@ -139,7 +145,7 @@
   "elephantWins": "The elephant wins",
   "elephantReason": "The rhino faces up. Skip it and the elephant is next.",
   "botsQ": "How do I choose players?",
-  "botGuide": "Open the menu next to each animal. Pick “You” to play that side or select a bot. Changing players starts a new game.",
+  "botGuide": "Open the menu next to each animal. Pick “You” to play that side or select a bot. Changing players starts a new game. Choose Two players in the bot’s menu to share this board. Undo then takes back one move.",
   "budgetGuide": "More simulations let a bot explore more moves. Choose 32 for a fast reply or 512 to give it more time to think.",
   "duelGuide": "Choose two bots and press Start to watch a duel. Use One move to step through it. After 200 moves without a winner, the duel is a draw. Human games have no limit."
 }
