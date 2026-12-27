@@ -1,8 +1,29 @@
 # Siam AlphaZero
 
-Entraînement PyTorch par autojeu pour Siam(5,5). Aucun poids préentraîné.
-Le moteur local `siam_rules.py` conserve sa licence MIT. L’apprentissage
-utilise exclusivement le jeu standard, l’autojeu et les poids du projet.
+L’entraînement PyTorch de Siam(5,5) part de poids aléatoires et utilise
+l’autojeu. Le moteur local `siam_rules.py` conserve sa licence MIT.
+L’apprentissage utilise exclusivement le jeu standard et les poids du projet.
+
+## Télécharger un modèle entraîné
+
+La [dernière version](https://github.com/OctaveKNG/siam-alphazero/releases/latest)
+indique quel fichier `.pt` télécharger pour jouer contre le champion. Les fichiers
+sont des pièces jointes des Releases du dépôt privé. Un clone Git seul contient
+le code. La [première sélection](https://github.com/OctaveKNG/siam-alphazero/releases/tag/champion-11100)
+rassemble douze modèles, dont le champion 11 100, le meilleur Elo du relevé
+(11 657) et les vainqueurs des quatre premiers tournois.
+
+Pour essayer le champion de cette sélection, déposer `siam-11100.pt` à la
+racine du dépôt puis lancer les commandes suivantes avec Python 3.11 ou 3.12.
+
+```bash
+python -m pip install -r requirements.txt
+python play.py --model siam-11100.pt
+```
+
+Le fichier `SHA256SUMS` de la version permet de vérifier les téléchargements.
+Les sauvegardes incluent le réseau, la configuration, le numéro d’itération et
+l’état de l’optimiseur pour la reprise. Le tampon d’autojeu repart vide.
 
 ## Recherche tactique
 
@@ -175,6 +196,33 @@ est indicatif et peut différer du titre. Les résultats dépendent des ouvertur
 et du budget de recherche. Seules les sauvegardes effectivement évaluées
 participent. Une erreur SSH conserve les résultats et entraîne une nouvelle
 tentative au cycle suivant. L'évaluateur doit rester actif pour la synchronisation.
+
+### Sauvegarde des champions sur GitHub
+
+Sur la machine qui exécute l’arène, `python publish_models.py` prépare et
+vérifie la sélection hors ligne. Avec `--publish`, le script utilise
+l’authentification Git HTTPS configurée pour le dépôt privé
+`OctaveKNG/siam-alphazero`. Il vérifie l’empreinte de chaque fichier local et
+de chaque fichier envoyé avant de publier le brouillon. Une nouvelle exécution
+conserve les fichiers déjà vérifiés.
+
+```bash
+python publish_models.py --publish
+```
+
+Pour suivre une arène en cours, installer `psutil` puis remplacer `PID` par le
+numéro de processus de `arena.py`. Le suivi vérifie le champion courant, puis
+publie chaque nouvelle promotion dans une Release distincte. Il s’arrête avec
+l’arène. L’entraînement et les duels continuent si GitHub est indisponible.
+
+```bash
+python -m pip install psutil
+python publish_models.py --publish --watch-pid PID
+```
+
+L’option ponctuelle `--include-history` permet de préparer une première sélection
+avec les anciens champions de solver-v3, le meilleur Elo et les gagnants des
+tournois. Attendre que l’arène ait évalué tous les vainqueurs avant de l’utiliser.
 
 ## Augmentation des données
 
