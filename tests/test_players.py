@@ -128,6 +128,7 @@ class Players(unittest.TestCase):
             with self.subTest(language=language):
                 p.select_option("#language", language)
                 self.assertEqual(p.locator("#help").text_content(), help_text)
+                self.assertEqual(p.locator("h1 .tricorn").is_visible(), language == "pirate")
                 p.click("#help")
                 if not p.locator("#pushGuide").evaluate("lesson => lesson.open"):
                     p.click("#pushGuide summary")

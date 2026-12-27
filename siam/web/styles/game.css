@@ -25,8 +25,14 @@ main{width:min(calc(100% - 72px),calc(var(--size) + var(--rail) + var(--gap)));m
  display:grid;grid-template-areas:"nav board" "rail board";grid-template-columns:var(--rail) minmax(0,1fr);
  grid-template-rows:auto 1fr;column-gap:var(--gap);align-items:start}
 nav{grid-area:nav;padding:10px 0 12px;border-bottom:3px solid var(--ink)}
-h1{line-height:0}
+h1{line-height:0;position:relative}
 h1 svg{width:100%;height:auto}
+/* Same 94 × 41 grid as the title. Leave the board in place when switching languages. */
+h1 .tricorn{display:none;pointer-events:none;position:absolute;inset:0;overflow:visible}
+html[data-locale="pirate"] .tricorn{display:block}
+@media(max-width:850px),(max-height:800px){
+ html[data-locale="pirate"] h1{transform:scale(.88);transform-origin:center bottom}
+}
 nav .links{display:flex;align-items:center;gap:18px;margin-top:13px}
 nav button{padding:5px 0;border:none}
 nav button:hover:enabled,#copy:hover:enabled,summary:hover{background:none;color:var(--red)}

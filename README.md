@@ -18,7 +18,7 @@ python -m pip install -r requirements.txt
 python play.py --model champion.pt
 ```
 
-The board opens in your browser. Use the globe to switch from French to **English**, **Spanish**, or **Pirate** (French with a little more “à l’abordage!”).
+The board opens in your browser. Use the globe to switch from French to **English**, **Spanish**, or **Pirate** (French pirate slang). If you pick Pirate, keep an eye on the rhino in the logo.
 
 **Elephants go first.** Pick a red dot on the edge, then an arrow to tell your elephant which way to face. Open **Rules** and try turning the rhino until you can push two rocks at once. Your game will be right where you left it.
 

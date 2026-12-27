@@ -18,6 +18,7 @@ def render_page():
     js = "\n\n".join(read(f"scripts/{name}.js") for name in SCRIPTS)
     page = (read("index.html")
             .replace("{{logo}}", read("assets/siam.svg"))
+            .replace("{{tricorn}}", read("assets/tricorn.svg"))
             .replace("{{guide}}", read("guide.html"))
             .replace("{{styles}}", css.replace("{{woff2}}", font))
             .replace("{{languages}}", json.dumps(languages, ensure_ascii=False).replace("</", "<\\/"))
