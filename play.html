@@ -57,15 +57,53 @@ tr.best{background:#e2ebd6;font-weight:700}
 #notice{font-size:13px;color:#ffe1a0}
 #notice:empty{display:none}
 @media(max-width:600px){#badge{gap:5px}#rank{padding:4px 7px;font-size:11px}header{padding:0 10px}h1{font-size:20px;letter-spacing:3px}#model{max-width:118px;letter-spacing:.5px}}
+
+#board{grid-template-rows:repeat(5,minmax(0,1fr));grid-template-columns:repeat(5,minmax(0,1fr))}
+#board button{min-height:0;min-width:0}
+#board svg{position:absolute;width:91%}
+
+#frame{position:relative;isolation:isolate}
+#board button{transition:background-color .17s}
+#board.animating button{pointer-events:none}
+#board.animating .target:after{display:none}
+#board.animating .selected{box-shadow:none;background:#d2dfc5}
+.motion{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:clip;overflow-clip-margin:32px}
+.motion>*{position:absolute;top:0;left:0;transform-origin:center}
+.motion .piece{display:grid;place-items:center;will-change:transform,opacity}
+.motion .piece svg{width:91%;overflow:visible}
+.motion .path{border-radius:16%;background:linear-gradient(130deg,#ffe4a0aa,#fcbe4a4d);box-shadow:inset 0 0 0 2px #f4d296}
+.motion .dust{background:#ffde91;box-shadow:0 1px 3px #8f512969;border-radius:50%}
+.motion .ring{border:3px solid #fff4bf;border-radius:50%}
+#lastMove{color:#ffdc94;font-size:13px;font-weight:600;min-height:1.4em}
+#lastMove:empty{display:none}
+#league{width:min(535px,95vw);max-height:88dvh}
+#league .tabs{margin:18px 0 12px;display:flex;gap:4px;padding:4px;border-radius:14px;background:#e6e7d9}
+.tabs button{flex:1;background:transparent;border:none}
+.tabs button.active{background:#174739;color:white}
+#cups table{font-size:14px}
+#cups tr.best td:first-child{color:#97501f}
+#cupStage{max-width:60%;padding:7px}
+#cups .small{font-size:12px;line-height:1.5}
+@media(max-width:600px){#league{padding:14px}#cups th,#cups td{padding:7px 3px}#cups table{font-size:12px}.motion{overflow-clip-margin:12px}}
+@media(prefers-reduced-motion:reduce){#board button{transition:none}}
 </style>
 <header><h1><span>✥</span> SIAM</h1><div id="badge"><small id="model">AlphaZero</small><button id="rank" hidden>Classement</button></div></header>
 <dialog id="league">
-<div class="row"><h2>Classement Elo</h2><button id="close" aria-label="Fermer">×</button></div>
-<p id="match"></p>
+<div class="row"><h2>Classement</h2><button id="close" aria-label="Fermer">×</button></div>
+<div class="tabs"><button class="active" id="cupTab">Tournois</button><button id="eloTab">Elo &amp; duels</button></div>
+<div id="cups">
+<label class="row"><b>Tournoi</b><select id="cupStage" aria-label="Tournoi"></select></label>
+<p id="cupInfo"></p>
+<table><thead><tr><th>Rang</th><th>Modèle</th><th>V</th><th>N</th><th>D</th><th>Points</th></tr></thead><tbody id="cupTable"></tbody></table>
+<p class="small">Chaque version joue les sept autres dans les deux camps. Une victoire vaut un point. À 200 demi-coups sans victoire, chaque camp marque un demi-point. Les confrontations directes départagent les ex æquo.</p>
+<details><summary>Résultats des rencontres</summary><table><thead><tr><th>Modèles</th><th>V</th><th>N</th><th>D</th></tr></thead><tbody id="fixtures"></tbody></table></details>
+<p class="small">Le vainqueur du tournoi et le champion en jeu peuvent différer. Le titre se décide dans les duels.</p>
+</div>
+<div id="elos" hidden><p id="match"></p>
 <table><thead><tr><th>Itération</th><th>Elo</th><th>Statut</th></tr></thead><tbody id="ratings"></tbody></table>
 <p>Un candidat doit marquer au moins 55 % des points pour devenir champion. Les nouveaux duels comportent 32 ouvertures jouées dans les deux camps, soit 64 parties.</p>
 <p>Les cotes sont estimées à partir de tous les résultats du tournoi, anciens et nouveaux moteurs confondus. Le titre se joue en duel.</p>
-</dialog>
+</div></dialog>
 <main>
 <section>
 <div class="player" id="top"></div>
@@ -75,7 +113,7 @@ tr.best{background:#e2ebd6;font-weight:700}
 <aside>
 <div id="status" class="card" aria-live="polite">
 <small id="count"></small><h2 id="title">Chargement…</h2>
-<p id="hint"></p><div id="options"></div><p id="notice"></p>
+<p id="lastMove"></p><p id="hint"></p><div id="options"></div><p id="notice"></p>
 </div>
 <div class="card">
 <label class="row">Ton camp<select id="side"><option value="0">Éléphants</option><option value="1">Rhinocéros</option></select></label>
@@ -105,6 +143,114 @@ function parse(label){
  const d=k==='move'?+u:+t
  return {label,k,a,b,d,entry:k.startsWith('enter'),desc:words[k]+' '+coord(a)+(a!==b?' → '+coord(b):'')+(k==='exit'?'':' '+arrows[d])}
 }
+// Trace the actual train of contiguous pieces, including displaced animals
+// that face sideways. A reserve pusher begins one square outside the grid.
+function trajectory(prev,m){
+ const dx=[0,1,0,-1][m.d],dy=[1,0,-1,0][m.d]
+ const square=n=>[n%5,Math.floor(n/5)]
+ const inside=([x,y])=>x>=0&&x<5&&y>=0&&y<5
+ const a=square(m.a),slide=[]
+ const back=([x,y])=>[x-dx,y-dy]
+ const add=(code,from,to,origin=null,spin=0)=>slide.push({code,from,to,origin,spin,out:!inside(to)})
+ if(m.k==='push'||m.k==='enter-push'){
+  if(m.entry)add(2+4*(prev.moves.length%2)+m.d,back(a),a)
+  let pos=a
+  while(inside(pos)){
+   const i=pos[1]*5+pos[0]
+   if(!prev.board[i])break
+   const dest=[pos[0]+dx,pos[1]+dy]
+   add(prev.board[i],pos,dest,i)
+   pos=dest
+  }
+ }else if(m.k==='enter'||m.k==='exit'){
+  const [x,y]=a,edge=[x===0?-1:x===4?5:x,y===0?-1:y===4?5:y]
+  if(m.entry)add(2+4*(prev.moves.length%2)+m.d,edge,a)
+  else add(prev.board[m.a],a,edge,m.a)
+ }else{
+  const c=prev.board[m.a],spin=((m.d-(c-2)%4+5)%4-1)*90
+  add(c,a,square(m.b),m.a,spin)
+ }
+ return slide
+}
+async function animateMove(prev,next){
+ if(!prev||next.moves.length!==prev.moves.length+1)return
+ const m=parse(next.moves.at(-1)),pieces=trajectory(prev,m)
+ // Older pinned servers return the pre-move diagram for terminal actions.
+ if(next.winner!==null){
+  next.board=prev.board.slice()
+  for(const z of pieces)if(z.origin!==null)next.board[z.origin]=0
+  for(const z of pieces)if(!z.out)next.board[z.to[1]*5+z.to[0]]=z.code
+ }
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||!Element.prototype.animate)return
+ const push=m.k.includes('push'),frame=$('frame'),board=$('board')
+ const fx=document.createElement('div')
+ fx.className='motion';fx.setAttribute('aria-hidden','true')
+ const cells=[...board.querySelectorAll('button')]
+ const square=i=>cells[20-5*Math.floor(i/5)+i%5]
+ const bounds=frame.getBoundingClientRect(),base=square(0).getBoundingClientRect()
+ const w=base.width,h=base.height,px=square(1).getBoundingClientRect().left-base.left
+ const py=base.top-square(5).getBoundingClientRect().top
+ const point=([x,y])=>[base.left-bounds.left-frame.clientLeft+x*px,base.top-bounds.top-frame.clientTop-y*py]
+ const layer=(kind,x,y,width=w,height=h)=>{
+  const el=document.createElement('div');el.className=kind
+  Object.assign(el.style,{left:x+'px',top:y+'px',width:width+'px',height:height+'px'})
+  fx.append(el);return el
+ }
+ const tasks=[],hidden=[]
+ function run(el,frames,duration,delay=0,easing='linear'){
+  const anim=el.animate(frames,{duration,delay,easing,fill:'both'})
+  tasks.push(anim.finished.catch(()=>{}))
+ }
+ const duration=push?520:285
+ board.classList.add('animating');frame.append(fx)
+ try{
+  if(push)for(const z of pieces){
+   if(!z.out)run(layer('path',...point(z.to)),[{opacity:0},{opacity:1,offset:.46},{opacity:0}],duration)
+  }
+  pieces.forEach((z,i)=>{
+   const [x,y]=point(z.from),[tx,ty]=point(z.to),dx=tx-x,dy=ty-y
+   const el=layer('piece',x,y)
+   el.innerHTML=token(z.code)
+   if(z.origin!==null){
+    const original=square(z.origin).querySelector('svg')
+    if(original){original.style.visibility='hidden';hidden.push(original)}
+   }
+   const transform=(f,scale=1,angle=0)=>'translate3d('+(dx*f)+'px,'+(dy*f)+'px,0) rotate('+angle+'deg) scale('+scale+')'
+   const incoming=z.origin===null
+   const from={transform:transform(incoming ? .24:0,incoming ? .65:1),opacity:incoming?0:1}
+   const wind={transform:transform(incoming ? .09:(i===0?-.07:0),i===0?1.045:1),opacity:1,offset:.19,easing:'ease-in'}
+   const contact={transform:transform(.44),opacity:1,offset:.52,easing:'cubic-bezier(.15,.38,.42,1)'}
+   const landing={transform:transform(1.025,.98,z.spin),opacity:1,offset:.84}
+   const end={transform:transform(1,1,z.spin),opacity:1}
+   if(z.out){
+    const rock=z.code===1
+    run(el,[from,wind,contact,
+     {transform:transform(.88,.52,rock?32:0),opacity:.42,offset:.84},
+     {transform:transform(.98,.15,rock?58:0),opacity:0}],duration,i*10)
+    if(rock){
+     const cx=x+w/2+dx*.52,cy=y+h/2+dy*.52,impact=duration*contact.offset+i*10
+     const ring=layer('ring',cx-w*.45,cy-h*.45,w*.9,h*.9)
+     run(ring,[{transform:'scale(.3)',opacity:1},{transform:'scale(1.6)',opacity:0}],360,impact)
+     for(let k=0;k<15;k++){
+      const a=2*Math.PI*k/15,r=w*(.3+.38*(k%4)/3),sz=w*(.034+.016*(k%3))
+      const dot=layer('dust',cx,cy,sz,sz*.8)
+      if(k%2)dot.style.background='#cc8d4a'
+      run(dot,[{opacity:0,transform:'scale(.25)'},{opacity:1,offset:.17},
+       {opacity:0,transform:'translate('+Math.cos(a)*r+'px,'+(Math.sin(a)*r+9)+'px) scale(.5)'}],350,impact+k*4,'ease-out')
+     }
+    }
+   }else if(push){
+    run(el,[from,wind,contact,landing,end],duration,i*10)
+   }else{
+    run(el,[from,{transform:transform(.54,1.08,z.spin*.55),opacity:1,offset:.5},end],duration,0,'ease-in-out')
+   }
+  })
+  await Promise.all(tasks)
+ }finally{
+  fx.remove();board.classList.remove('animating')
+  for(const el of hidden)el.style.visibility=''
+ }
+}
 function option(text,fn){
  const b=document.createElement('button');b.textContent=text;b.onclick=fn;$('options').append(b)
 }
@@ -128,6 +274,7 @@ function render(){
   div.textContent=n+'. '+((n-1)%2===me?'Toi':'Bot')+' · '+parse(m).desc;$('log').append(div)
  })
  if(!moves.length)$('log').textContent='La partie commence.'
+ $('lastMove').textContent=last&&last.k.includes('push')?((moves.length-1)%2===me?'Toi':'Bot')+' · '+last.desc:''
  $('board').replaceChildren()
  for(let j=0;j<25;j++){
   const i=20-5*Math.floor(j/5)+j%5,c=board[i], el=document.createElement('button')
@@ -155,10 +302,52 @@ function render(){
  for(const m of choices)option(m.k==='exit'?'Sortir':m.k==='rotate'?'Tourner '+arrows[m.d]:m.k==='push'?'Pousser '+arrows[m.d]:m.k==='enter-push'?'Entrer en force '+arrows[m.d]:arrows[m.d],()=>play(m.label))
  if(src!==null||dst!==null)option('×',()=>{src=dst=null;render()})
 }
+let reports=[]
+function showTab(cup){
+ $('cups').hidden=!cup;$('elos').hidden=cup
+ $('cupTab').classList.toggle('active',cup);$('eloTab').classList.toggle('active',!cup)
+}
+$('cupTab').onclick=()=>showTab(true)
+$('eloTab').onclick=()=>showTab(false)
+const fr=n=>n.toLocaleString('fr-FR')
+function displayCup(){
+ const report=reports.find(c=>String(c.stage)===$('cupStage').value)
+ if(!report)return
+ const draws=report.matches.reduce((total,m)=>total+m[3],0)
+ $('cupInfo').textContent=fr(report.games)+' parties · '+draws+' nulles · '+report.simulations+' simulations par coup'
+ $('cupTable').replaceChildren()
+ report.standings.forEach((s,i)=>{
+  const row=$('cupTable').insertRow()
+  if(!i)row.className='best'
+  for(const item of [i+1,fr(s.step),s.wins,s.draws,s.losses,fr(s.points)])row.insertCell().textContent=item
+ })
+ $('fixtures').replaceChildren()
+ for(const [a,b,w,d,l] of report.matches){
+  const row=$('fixtures').insertRow()
+  for(const item of [fr(a)+' vs '+fr(b),w,d,l])row.insertCell().textContent=item
+ }
+}
+$('cupStage').onchange=displayCup
+function showReports(cups){
+ if(cups.length===reports.length&&$('cupStage').options.length)return
+ reports=cups
+ $('cupStage').replaceChildren()
+ $('cupTab').disabled=!cups.length
+ if(!cups.length){showTab(false);return}
+ for(const c of cups.slice().reverse())$('cupStage').add(new Option('Itération '+fr(c.stage),c.stage))
+ displayCup()
+ if(!$('league').open)showTab(true)
+}
 async function refreshRanking(){
  const table=await (await fetch('/ranking')).json()
  if(!table.champion)return
  $('rank').hidden=false
+ showReports(table.cups||[])
+ if(location.hash==='#tournois'&&reports.length){
+  showTab(true)
+  if(!$('league').open)$('league').showModal()
+  window.history.replaceState(null,'',location.pathname+location.search)
+ }
  const {scores,champion,last}=table
  $('notice').textContent=state&&state.opponent!==champion?'Prochaine partie contre l’itération '+scores[champion].iteration+'.':''
  $('match').textContent=last.against?
@@ -195,8 +384,22 @@ async function turn(history,fresh=false){
  busy=true;src=dst=null
  try{
   budgets.length=history.length
-  state=await request(history,0,fresh?null:state?.opponent)
-  if(state.winner===null&&state.moves.length%2!==me){render();const sims=+$('level').value;budgets[history.length]=sims;state=await request(history,sims)}
+  for(const id of ['new','undo','side','copy'])$(id).disabled=true
+  $('options').replaceChildren()
+  const next=await request(history,0,fresh?null:state?.opponent)
+  const botTurn=next.winner===null&&next.moves.length%2!==me
+  const sims=+$('level').value
+  const thinking=botTurn?request(history,sims,next.opponent).then(value=>({value}),error=>({error})):null
+  if(!fresh)await animateMove(state,next)
+  state=next
+  if(botTurn){
+   render()
+   budgets[history.length]=sims
+   const response=await thinking
+   if(response.error)throw response.error
+   await animateMove(state,response.value)
+   state=response.value
+  }
   busy=false;render();refreshRanking().catch(()=>{})
  }catch(e){busy=false;$('title').textContent='Connexion interrompue';$('hint').textContent='Vérifie le serveur et recharge la page.'}
 }
@@ -207,8 +410,3 @@ $('undo').onclick=()=>turn(state.moves.slice(0,-(state.moves.length%2===me?2:1))
 turn([])
 </script>
 </html>
-<style>
-#board{grid-template-rows:repeat(5,minmax(0,1fr));grid-template-columns:repeat(5,minmax(0,1fr))}
-#board button{min-height:0;min-width:0}
-#board svg{position:absolute;width:91%}
-</style>

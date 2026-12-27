@@ -255,3 +255,43 @@ subsistent dans la profondeur vérifiée. Le champ `ply` commence à 1.
 Le champ `side` vaut 0 pour les éléphants et 1 pour les rhinocéros.
 Une preuve négative compte les demi-coups jusqu’à la défaite, coup joué
 compris. Une alternative sans réfutation à cet horizon peut perdre plus tard.
+
+## Tournois et classement
+
+[Résultats de la première édition et victoires par camp](results/README.md)
+
+Le tournoi compare huit versions figées du réseau avec MCTS-Solver. Chaque
+paire de modèles joue 32 ouvertures communes à toute l’édition, une fois par
+camp. Les deux premiers demi-coups de chaque ouverture sont imposés. Ensuite
+chaque coup dispose de 96 simulations, sans bruit. Une victoire vaut un point.
+À 200 demi-coups sans victoire, la partie est comptée nulle et chaque camp
+reçoit un demi-point. Les ex æquo sont départagés par les points entre eux,
+puis par le nombre de victoires et enfin par l’ancienneté du modèle.
+
+Lancer `python tournament.py ROOT RANG` sur le stockage partagé, avec un
+rang distinct de 0 à 27. `ROOT` désigne le répertoire de l’entraînement
+distribué qui contient les modèles `opponents/step-*.pt`. Chaque processus
+attend les modèles nécessaires. Après l’édition 2 200, les quatre premiers
+affrontent quatre nouveaux modèles à l’itération 4 000, puis toutes les
+4 000 itérations jusqu’à 32 000. Les rapports sont dans `cups/`. Les
+résultats par camp sont dans `sides/`. Pour retrouver un relevé plus ancien,
+`python tournament.py ROOT RANG --replay 2200` rejoue le duel et vérifie
+que son score est identique avant d’enregistrer le détail.
+
+Sur le poste de jeu, lancer les deux commandes dans des terminaux distincts.
+Remplacer `HOTE` et le chemin par ceux de l’entraînement.
+
+```powershell
+python arena.py --cups --source HOTE:siam-alphazero/runs/fleet/marathon/latest.pt
+python play.py
+```
+
+Le bouton **Classement** donne accès aux tournois et aux duels. Un vainqueur
+de tournoi encore inédit est évalué contre le champion. Pour prendre le titre,
+il faut obtenir au moins 55 % des points sur 64 parties. Une partie commencée
+garde le même adversaire jusqu’au bout.
+
+Pour comparer deux modèles depuis le plateau initial dans les conditions
+de l’interface, utiliser `python standard_duel.py modele-a.pt modele-b.pt`.
+La commande joue une partie par camp à 512 simulations et imprime les deux
+parties en JSON, une par ligne.
