@@ -35,6 +35,18 @@ class Solver(unittest.TestCase):
         with self.assertRaises(ValueError):
             analyse({"moves": moves + ["exit 2"]})
 
+    @unittest.skipUnless(NATIVE, "six-ply tactical check requires native solver")
+    def test_six_ply_defence(self):
+        # Original board before the southern push from d5. Rhinos to play.
+        board = r.swap_colours(r.from_str("..E.....#.e#NwN.#Nw..Ens."))
+        moves = dict(r.moves(board, 0, 5, az.GEO))
+        before = dict(zip(moves, grades(list(moves.values()), 5)))
+        after = dict(zip(moves, grades(list(moves.values()), 6)))
+        self.assertEqual(before["push 23 2"], 0)
+        self.assertEqual(after["push 23 2"], -6)
+        self.assertEqual(after["rotate 18 2"], 0)
+        self.assertEqual(sum(v == 0 for v in after.values()), 34)
+
     def test_defence_both_axes(self):
         b = trap()
         boards = [tuple(CELL[k, np.asarray(b)[SOURCE[k]]].tolist()) for k in range(8)]

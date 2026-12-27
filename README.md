@@ -27,7 +27,9 @@ Le solveur distingue la preuve d’une victoire ou défaite et une estimation.
 À la racine, le premier demi-coup est celui du joueur. Un coup est réfuté si
 l’adversaire peut ensuite forcer une victoire en trois demi-coups au plus.
 Avec le module natif, une recherche d’au moins 128 simulations vérifie aussi
-les gains en cinq demi-coups. L’arbre remonte une victoire dès qu’un coup
+les gains en cinq demi-coups. À 512 simulations, le contrôle va jusqu’à six
+demi-coups pour écarter les réponses qui donnent à l’adversaire un gain forcé
+en cinq. L’arbre remonte une victoire dès qu’un coup
 gagne avec certitude, mais il faut réfuter tous les coups pour prouver une
 défaite. Une branche cyclique reçoit une estimation neutre sans preuve de nulle.
 La recherche mémorise les évaluations du réseau pendant un appel. L’autojeu
@@ -235,20 +237,3 @@ demi-coups et aux positions indécises avec au plus quatre options encore
 plausibles. Les positions démontrées fournissent une cible de valeur exacte.
 Les autres gardent le résultat de la partie. Les champs JSON `tactical`,
 `plies` et `historical_games` permettent de suivre cette répartition.
-
-## Analyser une partie
-
-Le bouton **Copier la partie** ne transmet rien au serveur d’entraînement.
-Pour examiner la séquence copiée, utiliser PowerShell depuis le dépôt.
-
-```powershell
-Get-Clipboard -Raw | python analyse_game.py
-```
-
-On peut aussi enregistrer le JSON dans un fichier et exécuter
-`python analyse_game.py partie.json`. Le résultat signale les gains forcés
-manqués et les coups qui concèdent une défaite lorsque des alternatives
-subsistent dans la profondeur vérifiée. Le champ `ply` commence à 1.
-Le champ `side` vaut 0 pour les éléphants et 1 pour les rhinocéros.
-Une preuve négative compte les demi-coups jusqu’à la défaite, coup joué
-compris. Une alternative sans réfutation à cet horizon peut perdre plus tard.

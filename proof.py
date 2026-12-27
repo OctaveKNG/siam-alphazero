@@ -47,6 +47,8 @@ def reference(board, depth):
 
 def grades(results, depth):
     """Grade each legal edge. The distance is a certified bound, not a heuristic."""
+    if not 1 <= depth <= 6:
+        raise ValueError("Expected a depth from 1 through 6")
     scores = np.zeros(len(results), dtype=np.int16)
     indices, boards = [], []
     for i, (kind, b) in enumerate(results):
@@ -61,8 +63,20 @@ def grades(results, depth):
             if len(buf) != len(boards) * 25:
                 raise ValueError("Invalid 5x5 position")
             out = np.empty(len(boards), dtype=np.int8)
-            NATIVE(buf, len(boards), depth, out.ctypes.data)
+            NATIVE(buf, len(boards), min(depth, 5), out.ctypes.data)
             scores[indices] = out
+            if depth == 6:
+                # The opponent moves first after our candidate. One extra
+                # expansion exposes every forced win in their next five plies.
+                for i, board in zip(indices, boards):
+                    if scores[i] == 0 and opponent_wins_five(board):
+                        scores[i] = -6
         else:
             scores[indices] = [reference(b, depth) for b in boards]
     return scores
+
+
+@lru_cache(8192)
+def opponent_wins_five(board):
+    replies = r.moves(r.swap_colours(board), 0, 5, GEO)
+    return bool((grades([outcome for _, outcome in replies], 5) > 0).any())

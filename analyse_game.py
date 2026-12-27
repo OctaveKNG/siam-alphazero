@@ -16,7 +16,7 @@ def analyse(record):
         raise ValueError("Invalid move list")
     mistakes = []
     winner = None
-    depth = 5 if NATIVE else 4
+    depth = 6 if NATIVE else 4
     for ply, label in enumerate(moves, 1):
         if winner is not None:
             raise ValueError("Moves after terminal position")

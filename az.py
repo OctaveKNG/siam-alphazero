@@ -163,7 +163,8 @@ def search(net, boards, device, simulations, rng, c=1.5, noise=True, reuse=None)
     for root, b in zip(roots, boards):
         if root.board != b:
             raise ValueError("Cannot reuse a tree for a different position")
-        root.protect(5 if NATIVE and simulations >= 128 else 4)
+        horizon = 6 if simulations >= 512 else 5 if simulations >= 128 else 4
+        root.protect(horizon if NATIVE else 4)
         if noise and not root.proven:
             ids = root.allowed
             root.p[ids] = .65 * root.p[ids] + .25 * rng.dirichlet([.15] * len(ids)) + .10 / len(ids)
