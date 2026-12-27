@@ -43,7 +43,7 @@ Open the bot’s portrait menu and choose **Two players** to play on the same sc
 
 A dotted line leads from the rock’s exit to the animal that earned the win. That animal receives a crown on its square and becomes the emblem on the summit flag. The winning bot or your controller holds the flag. In a two-player game the flag stands on its own.
 
-Click the scene or press **Escape** to see the final position. **Replay victory** shows the celebration again. If your device requests reduced motion, the game shows two still frames. Draws skip the celebration.
+The flag keeps waving until you press a key, click or tap anywhere on the page. That first input only reveals the final position. Choose **Replay victory** to watch the celebration again. With reduced motion enabled, the game shows two still frames and waits on the second one. Draws skip the celebration.
 
 ## Watch a bot duel
 

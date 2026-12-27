@@ -128,6 +128,8 @@ h3,summary{font-size:var(--sub)}
 #board.celebrating button.last{box-shadow:none}
 #board .crowned svg{visibility:hidden}
 #victory{position:absolute;inset:0;z-index:3;display:block;width:100%;height:100%;padding:0;border:0;background:transparent}
+/* Let clicks reach the page even over disabled buttons and the native language picker. */
+main:has(#victory:not([hidden])) :is(button:disabled,select){pointer-events:none}
 #victory:focus-visible{outline-offset:-3px}
 #victory canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 

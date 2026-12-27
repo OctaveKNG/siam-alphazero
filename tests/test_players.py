@@ -81,6 +81,9 @@ class Players(unittest.TestCase):
         self.assertEqual(p.locator("#victory").get_attribute("data-emblem"), "elephant")
         self.assertTrue(p.locator("#step").is_disabled())
         self.assertTrue(p.locator("#toggle").is_disabled())
+        p.keyboard.press("Space")
+        self.assertTrue(p.locator("#victory").is_hidden())
+        self.assertEqual(p.evaluate("state.winner"), 0)
         p.click("#again")
         p.wait_for_function("!busy && state.moves.length===0")
         p.click("#step")
@@ -172,9 +175,12 @@ class Players(unittest.TestCase):
         self.assertEqual(p.locator("#victory").get_attribute("data-holder"), "")
         self.assertTrue(p.locator("#victory").is_visible())
         p.click("#undo")
-        p.wait_for_function("!busy && state.moves.length===7")
         self.assertTrue(p.locator("#victory").is_hidden())
+        self.assertEqual(p.evaluate("state.moves"), line)
+        self.assertFalse(p.evaluate("busy"))
         self.assertEqual(p.locator("#board .crowned").count(), 0)
+        p.click("#undo")
+        p.wait_for_function("!busy && state.moves.length===7")
         p.click("#undo")
         p.wait_for_function("!busy && state.moves.length===6")
         # The same push now wins for the rhino one square further back.
@@ -188,22 +194,60 @@ class Players(unittest.TestCase):
         p.click("#options button")
         self.assertTrue(p.locator("#victory").is_visible())
         p.click("#victory")
+        self.assertTrue(p.locator("#victory").is_hidden())
         self.assertEqual(p.evaluate("state.moves"), line[:6] + ["rotate 17 1", "push 12 0"])
         self.assertEqual(self.calls, [])
         self.pick("top", 1)
         self.assertFalse(p.evaluate("twoPlayers()"))
 
-    def test_human_victory_and_replay_use_controller(self):
+    def win_as_human(self):
         p = self.page
         for move in ("enter 2 0", "move 2 7 0", "push 7 0", "push 12 0", "push 17 0"):
             p.evaluate("m => play(m)", move)
             p.wait_for_function("!busy && (over() || state.moves.length%2===0)")
+
+    def test_human_victory_and_replay_use_controller(self):
+        p = self.page
+        p.clock.install()
+        self.win_as_human()
         win = p.locator("#victory")
         self.assertEqual(win.get_attribute("data-holder"), "portrait0")
         self.assertEqual(win.get_attribute("data-square"), "c5")
         p.select_option("#language", "fr")
         self.assertIn("Victoire", win.get_attribute("aria-label"))
+        # Reduced motion holds the second still until an explicit dismissal.
+        p.clock.fast_forward(2000)
+        p.clock.fast_forward(60000)
+        self.assertTrue(win.is_visible())
+        p.click("#new")
+        self.assertTrue(win.is_hidden())
+        self.assertTrue(p.evaluate("!busy && state.winner===0"))
         p.click("#new")
         p.wait_for_function("!busy && !state.moves.length")
-        self.assertTrue(win.is_hidden())
         self.assertEqual(p.locator("#options button").count(), 0)
+
+    def test_summit_keeps_moving_until_key_or_click(self):
+        p = self.page
+        p.clock.install()
+        self.win_as_human()
+        win = p.locator("#victory")
+        p.keyboard.press("a")
+        self.assertTrue(win.is_hidden())
+        p.emulate_media(reduced_motion="no-preference")
+        p.click("#replay")
+        p.clock.fast_forward(120000)
+        self.assertTrue(win.is_visible())
+        self.assertEqual(p.locator("#board .crowned").count(), 1)
+        self.assertEqual(p.locator("#replay").inner_text(), "Show final board")
+        canvas = win.locator("canvas")
+        first = canvas.evaluate("c => c.toDataURL()")
+        p.clock.fast_forward(400)
+        self.assertNotEqual(first, canvas.evaluate("c => c.toDataURL()"))
+        # Replay still has focus. Enter must dismiss without starting another replay.
+        p.keyboard.press("Enter")
+        self.assertTrue(win.is_hidden())
+        self.assertEqual(p.locator("#replay").inner_text(), "Replay victory")
+        p.click("#replay")
+        p.mouse.click(2, 2)
+        self.assertTrue(win.is_hidden())
+        self.assertEqual(p.evaluate("state.winner"), 0)

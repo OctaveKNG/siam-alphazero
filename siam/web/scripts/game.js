@@ -13,6 +13,7 @@ function option(text,fn){
  }
  if(text==='×')b.setAttribute('aria-label',t('cancel'))
  $('options').append(b)
+ return b
 }
 function render(){
  const {board,moves,winner}=state, end=over()
@@ -63,7 +64,7 @@ function render(){
   $('board').append(el)
  }
  $('options').replaceChildren()
- if(winner!==null&&!busy)option(t('replayVictory'),victory.show)
+ if(winner!==null&&!busy)option(t('replayVictory'),victory.show).id='replay'
  if(duel()){duelMessage();return}
  $('hint').className=''
  const ready=humanTurn&&src===null&&dst===null

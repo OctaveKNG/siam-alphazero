@@ -325,8 +325,10 @@ function createSummit(){
    }
   })
  }
+ // Wrap beyond the edges so clouds and the whole flock can drift past indefinitely.
+ const skyX=x=>((x+40)%304+304)%304-40
  function cloud(x,y,s){
-  local(x,y,s,0,()=>{
+  local(skyX(x),y,s,0,()=>{
    rect(-26,0,52,2,cream);rect(-20,-2,32,2,cream);rect(-8,-5,13,3,cream)
    rect(-1,-7,4,2,cream);rect(28,0,5,2,cream);rect(-17,5,9,1,cream)
   })
@@ -344,11 +346,13 @@ function createSummit(){
   c.clip()
   c.drawImage(sky,0,0)
   c.drawImage(sunset,0,(46*(1-out(phase(u,.34,1.55)))))
-  for(let j=0;j<5;j++)cloud(...[[12+u*3,63,.95],[52+u*2,76,.6],[200-u*4,40,.75],[179-u*2,84,1.3],[72+u*4,35,.49]][j])
+  cloud(12+u*3,63,.95);cloud(52+u*2,76,.6);cloud(200-u*4,40,.75)
+  cloud(179-u*2,84,1.3);cloud(72+u*4,35,.49)
   c.drawImage(far,0,(25*(1-out(phase(u,.21,.78)))))
   c.drawImage(hills,0,(54*(1-out(phase(u,.27,.87)))))
+  const flock=skyX(8+u*13)
   for(let i=0;i<3;i++){
-   const bx=8+u*13+i*11,by=46+sin(i+u*2)*4+i*4
+   const bx=flock+i*11,by=46+sin(i+u*2)*4+i*4
    const wing=sin(9*u+i)>0?-2:1
    rect(bx,by,2,2,black)
    rect(bx-3,by+wing,3,1.6,black);rect(bx+2,by+wing,3,1.6,black)
@@ -412,15 +416,14 @@ function createSummit(){
 const victory=(()=>{
  const layer=$('victory')
  let landscape,frame,timer,refresh
- function restore(){
-  $('board').classList.remove('celebrating')
-  $('board').querySelector('.crowned')?.classList.remove('crowned')
- }
  function hide(){
+  if(layer.hidden)return
   cancelAnimationFrame(frame)
   clearTimeout(timer)
-  restore()
+  $('board').classList.remove('celebrating')
+  $('board').querySelector('.crowned')?.classList.remove('crowned')
   layer.hidden=true
+  $('replay').textContent=t('replayVictory')
   refresh=null
  }
  function show(){
@@ -435,17 +438,15 @@ const victory=(()=>{
   layer.dataset.holder=scene.holder||''
   layer.dataset.square=coord(scene.square)
   layer.hidden=false
-  layer.style.opacity='1'
   ctx.setTransform(3,0,0,3,-36,-36)
   ctx.imageSmoothingEnabled=false
-  let seconds=0,message,returning=false
+  let seconds=0,message
   function draw(){landscape.paint(ctx,scene,seconds,message)}
   refresh=()=>{
-   if(seconds<5.55){
-    $('board').classList.add('celebrating')
-    const n=scene.square
-    $('board').children[20-5*Math.floor(n/5)+n%5].classList.add('crowned')
-   }
+   $('board').classList.add('celebrating')
+   const n=scene.square
+   $('board').children[20-5*Math.floor(n/5)+n%5].classList.add('crowned')
+   $('replay').textContent=t('showBoard')
    message=victoryMessage(scene.side)
    layer.setAttribute('aria-label',message+' · '+t('showBoard'))
    draw()
@@ -453,28 +454,25 @@ const victory=(()=>{
   refresh()
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){
    seconds=1.15;draw()
-   timer=setTimeout(()=>{
-    seconds=4.2;draw()
-    timer=setTimeout(hide,3200)
-   },1700)
+   timer=setTimeout(()=>{seconds=4.2;draw()},1700)
    return
   }
   const start=performance.now()
   function tick(now){
    seconds=(now-start)/1000
-   if(seconds>=5.95){hide();return}
-   if(seconds>5.55){
-    if(!returning){restore();returning=true}
-    layer.style.opacity=String((5.95-seconds)/.4)
-   }
    draw()
    frame=requestAnimationFrame(tick)
   }
   frame=requestAnimationFrame(tick)
  }
- layer.onclick=hide
- document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&!layer.hidden&&!document.querySelector('dialog[open],.picker.open'))hide()
- })
+ // Consume the first input before it can also start a new game or undo a move.
+ function dismiss(e){
+  if(layer.hidden||document.querySelector('dialog[open]'))return
+  e.preventDefault()
+  e.stopPropagation()
+  if(!e.repeat&&!e.isComposing)hide()
+ }
+ document.addEventListener('keydown',dismiss,true)
+ document.addEventListener('click',dismiss,true)
  return {show,hide,refresh:()=>refresh?.()}
 })()
