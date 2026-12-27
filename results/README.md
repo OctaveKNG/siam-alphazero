@@ -1,6 +1,6 @@
 # Tournament at iteration 2,200
 
-[Back to Siam](../README.md) · [Tournament format](../docs/evaluation.md#tournaments)
+[Back to Siam](../README.md) · [Tournament format](../docs/evaluation.md#tournaments) · [Tactical depth of the latest five bots](tactics/README.md)
 
 **Model 2,100 won with 300 points out of 448.** Models 2,200 and 2,000 finished with identical records. Model 2,200 took second place by winning their head-to-head match 37–27.
 

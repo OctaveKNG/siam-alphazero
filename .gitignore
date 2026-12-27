@@ -9,6 +9,11 @@ siam_proof.so
 siam_proof.dylib
 siam_proof.pdb
 proof.lib
+siam_force.dll
+siam_force.pdb
+siam_force.so
+siam_force.dylib
+forcing.lib
 
 # Local bundle for servers launched before the web package split.
 /play.html

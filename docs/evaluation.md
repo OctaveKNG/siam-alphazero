@@ -37,6 +37,49 @@ The evaluator processes local `models/siam-*.pt` files first, then checks the re
 
 Run `python play.py` in another terminal. The game keeps the same opponent until your next game, even if a challenger wins the title. Git ignores local weights, logs, and the arena records under `models/arena/`.
 
+## Tactical depth
+
+[See the five models' results and two examples](../results/tactics/README.md)
+
+From the repository root, summarize the saved decisions without downloading weights.
+
+```bash
+python -m siam.evaluation.tactical --cases results/tactics/positions.jsonl
+```
+
+A3 counts three-ply attacks. D3 counts parries against an opponent's three-ply threat, so the search has to include the defensive move as a fourth ply. The other depths use the same convention. Budget zero evaluates the raw policy over legal moves.
+
+To run a new model, [build the native game solver](engine.md#tactical-search) and download a [checkpoint](https://github.com/OctaveKNG/siam-alphazero/releases/tag/champion-31614). Pass one or more files after `--models`. Each decision is written to standard output as JSON and the scores appear on standard error.
+
+```bash
+python -m siam.evaluation.tactical --cases results/tactics/positions.jsonl --models siam-31614.pt --budgets 0 32 128 512
+```
+
+Keep the default batch size of 16 for comparison with the published run. Floating-point differences between computers can affect close decisions. Check that the run reports `native solver: True` to match the proof depths used here.
+
+### Generate or verify solutions
+
+Only generating new positions or using `--verify` to recompute the answer sets requires the additional benchmark library. On Linux, build it with
+
+```bash
+g++ -std=c++17 -O3 -shared -fPIC siam/evaluation/forcing.cpp -o siam/evaluation/siam_force.so
+```
+
+On Windows with Zig 0.13, use
+
+```powershell
+zig c++ -std=c++17 -O3 -fno-exceptions -fno-rtti -nostdlib++ -shared siam/evaluation/forcing.cpp -o siam/evaluation/siam_force.dll
+```
+
+For a small test on Linux, generate four cases per group and evaluate one checkpoint.
+
+```bash
+python -m siam.evaluation.puzzles --count 4 --depth 5 --seed 9811 > puzzles.jsonl
+python -m siam.evaluation.tactical --cases puzzles.jsonl --verify --models siam-31614.pt
+```
+
+The published set concatenates seeds 9811 through 9835 in order, each with `--count 10 --depth 7`. The inputs include each game's legal history. Replay and symmetry checks run before evaluation, even without the benchmark library.
+
 ## Tournaments
 
 [See the first tournament and win rates by side](../results/README.md)
