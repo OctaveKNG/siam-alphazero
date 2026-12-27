@@ -1,0 +1,76 @@
+/* Rules stay in a separate scroll area, with the close button always visible. */
+#rules{--pad:25px;--tile:clamp(35px,10.7vw,57px);width:min(598px,95vw);padding:0;max-height:92dvh}
+#rules[open]{display:flex;flex-direction:column}
+#rules>.row{margin:0 var(--pad);padding:14px 0 11px;border-bottom:3px solid var(--ink)}
+#rulesHeading:after{content:'.';color:var(--red)}
+#closeRules{width:42px;height:42px;margin-right:-7px}
+#book{overflow:auto;overscroll-behavior:contain;padding:0 var(--pad) 14px;scrollbar-width:thin}
+#book p{margin:10px 0;color:#363636;line-height:1.2}
+#book>h3{font-size:29px;margin:17px 0 12px}
+#book>p{margin:12px 0 19px}
+#book details{border-top:1px solid #ccc}
+#book details[open]{padding-bottom:10px}
+#book summary{font-size:25px;justify-content:start;gap:15px;min-height:54px;padding-block:9px}
+#book summary>span{font-size:18px;color:var(--red);font-variant-numeric:tabular-nums}
+#book summary:after{margin-left:auto;font-size:27px;color:var(--ink)}
+#book details[open] summary,#book details[open] summary:after{color:var(--red)}
+#book summary:focus-visible{outline-offset:-2px}
+#book summary+p{margin-top:0}
+#book h3{color:var(--ink);font-size:24px}
+#book dl{margin:6px 0 0;display:grid;grid-template-columns:26% 1fr;gap:11px 15px}
+#book dt{color:var(--ink);font-size:22px}
+#book dd{margin:0}
+.example,.setup,.outcome,.turnRhino,.practice h3{display:flex;align-items:center;gap:18px}
+.example{justify-content:center;gap:clamp(10px,3vw,24px)}
+.example figure{margin:0}
+.example figcaption{font-size:18px;color:#686868;margin:0 0 5px}
+.next{color:var(--red);display:flex}
+.example>.next{margin-top:26px}
+.next .arrow{display:block;width:24px;height:24px}
+[data-line],#sample,#mini{display:grid;position:relative;grid-auto-flow:column;grid-auto-columns:var(--tile);border-block:2px solid #171717}
+[data-line]{border-right:7px solid #171717}
+#book i{width:var(--tile);height:var(--tile);display:grid;place-items:center;background:#f4f4f4}
+#book i:nth-child(even){background:#d7d7d7}
+#book i .animal{width:88%}
+#book i .stone{width:66%}
+#book .eject{margin-right:var(--tile)}
+#book .eject i:last-child{position:absolute;left:calc(100% + 7px);top:0;background:transparent}
+#book .eject .stone{transform:rotate(15deg)}
+#book .winner{box-shadow:inset 0 0 0 3px var(--red);background:#ffe5df}
+#mini{--tile:31px;grid-template-columns:repeat(5,var(--tile));grid-auto-flow:row;border:6px solid var(--ink)}
+#mini i.marked:after{content:"";width:4px;height:4px;background:var(--red)}
+.outcome{padding:10px 0;--tile:50px}
+.outcome+.outcome{border-top:1px solid var(--line)}
+#book .outcome p{margin:4px 0 0}
+.scoreKey{display:flex;background:#f2f2f2;padding:10px 1px}
+.scoreKey div{flex:1;display:grid;text-align:center;align-content:baseline;gap:3px;font-size:19px}
+.scoreKey div+div{border-left:1px solid #ccc}
+.scoreKey b{font-size:26px;color:var(--ink)}
+.practice{border:2px solid var(--ink);padding:14px 16px;margin:14px 0}
+.practice h3{justify-content:center;gap:8px}
+.practice .arrow{width:18px;height:18px}
+#sample{margin:13px auto;width:fit-content;border:4px solid var(--ink);--tile:clamp(33px,12vw,52px)}
+#sample i:nth-child(2){box-shadow:inset 0 0 0 2px var(--red)}
+.turnRhino{justify-content:center;gap:12px;color:var(--ink)}
+#orient{display:flex;gap:5px}
+#orient button{height:40px;width:40px;padding:0}
+#orient button[aria-pressed=true]{background:var(--ink);color:white}
+#verdict{margin-top:12px;text-align:center}
+#verdict b{display:block;color:var(--red)}
+#verdict.pass b{color:var(--ink)}
+@media(max-width:540px){
+ #rules{--pad:15px;--tile:9.1vw}
+ #rules>.row{padding:7px 0}
+ #rules h2{font-size:31px}
+ #book>h3{font-size:24px}
+ #book summary{font-size:22px;gap:9px;min-height:50px}
+ #book dl{grid-template-columns:1fr;gap:2px}
+ #book dt{margin-top:6px}
+ .next .arrow{width:18px;height:18px}
+ .turnRhino,.setup,.outcome{flex-direction:column;gap:6px}
+ #mini{--tile:27px}
+ .outcome{--tile:42px}
+ .practice{padding:12px 7px}
+ #book .practice h3{font-size:20px}
+ .scoreKey div{font-size:17px}
+}

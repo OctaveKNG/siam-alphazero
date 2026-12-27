@@ -1,0 +1,70 @@
+<dialog id="rules" aria-labelledby="rulesHeading">
+ <div class="row"><h2 id="rulesHeading" data-t="guide"></h2>
+  <button class="close" id="closeRules" data-label="close" autofocus>×</button>
+ </div>
+ <div id="book">
+  <h3 data-t="goal"></h3>
+  <div class="example">
+   <figure><figcaption data-t="before"></figcaption><div data-line=".E#"></div></figure>
+   <span class="next" aria-hidden="true"></span>
+   <figure><figcaption data-t="after"></figcaption><div data-line="..E" class="eject"></div></figure>
+  </div>
+  <p data-t="goalCaption"></p>
+
+  <details name="lesson" id="firstMove">
+   <summary><span>01</span><b data-t="startQ"></b></summary>
+   <div class="setup">
+    <div id="mini" data-label="boardAlt" role="img"></div>
+    <div><p data-t="setup"></p><p data-t="first"></p></div>
+   </div>
+  </details>
+  <details name="lesson" id="actionsGuide">
+   <summary><span>02</span><b data-t="actionsQ"></b></summary>
+   <p data-t="oneAction"></p>
+   <dl>
+    <dt data-t="enterAction"></dt><dd data-t="doEnter"></dd>
+    <dt data-t="walk"></dt><dd data-t="doMove"></dd>
+    <dt data-t="turnAction"></dt><dd data-t="doRotate"></dd>
+    <dt data-t="exitAction"></dt><dd data-t="doExit"></dd>
+    <dt data-t="pushAction"></dt><dd data-t="doPush"></dd>
+    <dt data-t="forceAction"></dt><dd data-t="doForce"></dd>
+   </dl>
+  </details>
+  <details name="lesson" id="pushGuide">
+   <summary><span>03</span><b data-t="pushQ"></b></summary>
+   <p data-t="line"></p>
+   <p data-t="countForce"></p>
+   <div class="scoreKey">
+    <div><b>+1</b><span data-t="along"></span></div>
+    <div><b>0</b><span data-t="sideways"></span></div>
+    <div><b>−1</b><span data-t="against"></span></div>
+   </div>
+   <p data-t="minimum"></p>
+   <div class="practice">
+    <h3><span data-t="experiment"></span><span class="next" aria-hidden="true"></span></h3>
+    <div id="sample" role="img"></div>
+    <div class="turnRhino"><span data-t="turnRhino"></span>
+     <div id="orient" role="group" data-label="turnRhino"></div>
+    </div>
+    <div id="verdict" aria-live="polite" aria-atomic="true"></div>
+   </div>
+   <p data-t="pushedOff"></p>
+  </details>
+  <details name="lesson" id="winnerGuide">
+   <summary><span>04</span><b data-t="whoQ"></b></summary>
+   <p data-t="trace"></p><p data-t="twoExamples"></p>
+   <div class="outcome">
+    <div data-line="Ee#" data-winner="1"></div>
+    <div><h3 data-t="rhinoWins"></h3><p data-t="rhinoReason"></p></div>
+   </div>
+   <div class="outcome">
+    <div data-line="En#" data-winner="0"></div>
+    <div><h3 data-t="elephantWins"></h3><p data-t="elephantReason"></p></div>
+   </div>
+  </details>
+  <details name="lesson" id="botGuide">
+   <summary><span>05</span><b data-t="botsQ"></b></summary>
+   <p data-t="botGuide"></p><p data-t="budgetGuide"></p><p data-t="duelGuide"></p>
+  </details>
+ </div>
+</dialog>

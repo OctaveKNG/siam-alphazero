@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Siam</title>
+<meta name="theme-color" content="#ffffff">
+<style>
+{{styles}}
+</style>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs id="sprites"></defs></svg>
+<dialog id="league" aria-labelledby="leagueHeading">
+<div class="row"><h2 id="leagueHeading" data-t="rank"></h2><button class="close" id="close" data-label="close">×</button></div>
+<div class="tabs"><button class="active" id="cupTab"><span data-t="cups"></span></button><button id="eloTab"><span data-t="duels"></span></button></div>
+<div id="cups">
+<label class="row"><b data-t="tournament"></b><select id="cupStage" data-label="tournament"></select></label>
+<p id="cupInfo"></p>
+<table><thead><tr><th data-t="place"></th><th data-t="model"></th><th data-t="winShort"></th><th data-t="drawShort"></th><th data-t="lossShort"></th><th data-t="points"></th></tr></thead><tbody id="cupTable"></tbody></table>
+<p class="small" data-t="cupRules"></p>
+<details><summary data-t="results"></summary><table><thead><tr><th data-t="models"></th><th data-t="winShort"></th><th data-t="drawShort"></th><th data-t="lossShort"></th></tr></thead><tbody id="fixtures"></tbody></table></details>
+<p class="small" data-t="titleRule"></p>
+</div>
+<div id="elos" hidden><p id="match"></p>
+<table><thead><tr><th data-t="iteration"></th><th>Elo</th><th data-t="status"></th></tr></thead><tbody id="ratings"></tbody></table>
+<p data-t="threshold"></p>
+<p data-t="eloNote"></p>
+</div></dialog>
+{{guide}}
+<main>
+<nav data-label="game">
+ <h1 aria-label="Siam">
+  {{logo}}
+ </h1>
+ <div class="links">
+  <button id="rank" hidden><svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+    <path fill-rule="evenodd" d="M3 1H13V2H16V6H15V7H14V8H12V9H11V10H9V12H11V13H12V15H4V13H5V12H7V10H5V9H4V8H2V7H1V6H0V2H3ZM1 3V5H2V6H3V3ZM13 3V6H14V5H15V3ZM5 3V6H6V3Z"/>
+   </svg><span data-t="rank"></span></button>
+  <button id="help"><svg class="ic" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg><span data-t="help"></span></button>
+  <label class="locale">
+   <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.3" ry="10"/><path d="M2 12h20"/></svg>
+   <span id="langCode" aria-hidden="true">FR</span>
+   <select id="language" data-label="language">
+    <option value="fr" lang="fr">Français</option><option value="en" lang="en">English</option>
+    <option value="es" lang="es">Español</option><option value="pirate" lang="fr">Pirate</option>
+   </select>
+  </label>
+ </div>
+</nav>
+<section>
+<div class="player" id="top"></div>
+<div id="frame"><div id="board"></div></div>
+<div class="player" id="bottom"></div>
+</section>
+<aside>
+ <div id="status" aria-live="polite">
+  <div class="turn"><small id="count"></small><h2 id="title"></h2></div>
+  <p id="lastMove"></p><p id="hint"></p><div id="options"></div><p id="notice"></p>
+ </div>
+ <div class="actions" id="humanActions">
+  <button id="new" disabled><span data-t="new"></span></button>
+  <button id="undo" disabled><svg class="ic" viewBox="0 0 24 24"><path d="m9 5-6 6 6 6m-5-6h10c5 0 7 3 7 8"/></svg><span data-t="undo"></span></button>
+ </div>
+ <div id="duel" hidden>
+  <div class="actions">
+   <button id="toggle">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 1h2v1h2v1h2v1h2v1h2v1h2v1h1v2h-1v1h-2v1h-2v1h-2v1H6v1H4v1H2Z"/></svg>
+    <svg hidden viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1h4v14H3ZM10 1h4v14h-4Z"/></svg><span></span>
+   </button>
+   <button id="step" data-tip="stepHint"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2h2v1h2v1h2v2h2v1h2v2H9v1H7v2H5v1H3v1H1ZM12 2h3v12h-3Z"/></svg><span data-t="step"></span></button>
+  </div>
+  <div class="row speed" data-tip="paceHint"><span data-t="pace"></span><div class="segments" role="group" data-label="pace">
+   <button aria-pressed="true" data-speed="1">×1</button>
+   <button aria-pressed="false" data-speed="2">×2</button>
+   <button aria-pressed="false" data-speed="4">×4</button>
+  </div></div>
+  <button id="again"><span data-t="again"></span><svg class="ic" viewBox="0 0 16 16"><path d="M2 2v5h5M2 7a6 6 0 1 1 1 5"/></svg></button>
+ </div>
+ <p id="error" role="alert" hidden><span data-t="disconnected"></span><button id="retry"><span data-t="retry"></span></button></p>
+ <div class="record">
+  <div class="row">
+   <h3 data-t="log"></h3>
+   <button id="copy" disabled data-tip="copy" data-label="copy"><span aria-live="polite"></span><svg class="ic" viewBox="0 0 24 24"><path d="M9 8H20V21H9ZM5 16H4V3H15V4"/></svg></button>
+  </div>
+  <div id="log"></div>
+ </div>
+</aside>
+</main>
+<script>
+'use strict'
+const languages={{languages}}
+{{scripts}}
+</script>
+</html>

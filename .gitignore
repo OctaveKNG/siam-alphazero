@@ -9,3 +9,6 @@ siam_proof.so
 siam_proof.dylib
 siam_proof.pdb
 proof.lib
+
+# Local bundle for servers launched before the web package split.
+/play.html
