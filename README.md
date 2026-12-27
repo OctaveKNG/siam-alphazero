@@ -1,0 +1,88 @@
+﻿# Siam AlphaZero
+
+Entraînement PyTorch par autojeu pour Siam(5,5). Aucun poids préentraîné.
+Le moteur [siam_rules.py](https://github.com/OctaveKNG/siam-solved/blob/f073dce5a4ed943d3c5f028b8c85cc28cc65eb1d/python/siam_rules.py)
+est repris sous licence MIT du dépôt de l'auteur. Voir la section *The Game* de
+[Solving and Explaining Small Variants of Siam](https://github.com/OctaveKNG/siam-solved/blob/main/paper/siam.tex).
+
+## Démarrer
+
+Utiliser Python 3.11 ou 3.12 dans un environnement dédié. Pour NVIDIA, installer
+d'abord [PyTorch avec CUDA](https://pytorch.org/get-started/locally/) adapté à la machine.
+
+```bash
+python -m pip install -r requirements.txt
+python -c "import torch; print(torch.__version__, torch.cuda.device_count())"
+python -m unittest -v
+python train.py --cpu --iterations 1 --games 2 --sims 4 --limit 12 --updates 2 --batch 8 --out runs/smoke
+```
+
+Vérifier le nombre de GPU détectés. Sans CUDA le programme utilise le CPU.
+Pour un GPU, lancer `python train.py --out runs/solo`.
+
+### Plusieurs GPU sur une machine Linux
+
+Exemple pour deux cartes. Adapter le nombre de processus au nombre de GPU visibles.
+Chaque processus affecte ses parties et son tampon à une carte. DDP synchronise
+les gradients à chaque mise à jour. La génération des coups et les arbres restent
+sur CPU et peuvent limiter le débit. Comparer les positions par seconde en variant
+`--games` avant un entraînement long. NCCL est utilisé si disponible sur CUDA.
+
+```bash
+torchrun --standalone --nproc-per-node=2 train.py --games 32 --sims 96 --iterations 1000 --out runs/siam
+```
+
+Sous Windows, si torchrun échoue faute de libuv, le lanceur local à deux processus
+utilise Gloo et un fichier temporaire. Test CPU reproduisible avec la commande suivante.
+
+```bash
+python local_ddp.py --cpu --iterations 1 --games 2 --sims 3 --limit 8 --updates 2 --batch 8 --out runs/ddp
+```
+
+### Reprise
+
+Le rang zéro remplace atomiquement latest.pt après chaque itération. Utiliser
+un répertoire distinct par expérience. Pour continuer jusqu'à 2000 itérations au total :
+
+```bash
+torchrun --standalone --nproc-per-node=2 train.py --out runs/siam --resume runs/siam/latest.pt --iterations 2000
+```
+
+Garder les mêmes valeurs de `--width` et `--blocks`. Les poids et l'optimiseur
+(y compris son taux d'apprentissage) sont restaurés. Le tampon repart vide.
+La configuration initiale figure dans le checkpoint, les autres options sont
+à redonner au lancement. La trajectoire après reprise peut donc changer.
+
+## Conventions
+
+- Plateau 5×5, rochers en b3, c3, d3, cinq animaux par camp. Les éléphants
+  commencent. Les 64 ouvertures sont admises, sorties volontaires illimitées.
+- Une poussée doit avoir une force nette au moins égale à 1 et au nombre de
+  rochers. Le dernier animal orienté dans le sens de la poussée avant le rocher
+  expulsé gagne pour son camp, même si le camp adverse a joué.
+- L'article compte les parties infinies comme nulles. Pour borner le coût, une
+  partie encore en cours à `--limit 200` demi-coups reçoit la valeur 0.
+  Aucune nulle automatique par répétition. Surveiller la colonne E/R/cap
+  (victoires de chaque camp puis parties tronquées). Augmenter la limite si
+  les troncatures dominent. Ces résultats d'autojeu ne mesurent pas la force de jeu.
+
+## Modèle et apprentissage
+
+Le joueur au trait est normalisé en couleur 0. Dix plans binaires codent
+les cases vides, les rochers et les huit types d'animaux orientés.
+Cinq blocs résiduels de largeur 64 avec GroupNorm alimentent une valeur tanh
+et 33 canaux de politique par case. Les canaux 0–15 codent entrée, entrée
+avec poussée, rotation et poussée selon quatre directions. Le canal 16 code
+la sortie, les 16 suivants le déplacement et l'orientation finale.
+
+La recherche PUCT (c = 1,5) évalue une feuille par partie active dans un même
+lot. Une victoire immédiate est prioritaire. À la racine, le bruit de Dirichlet
+(α = 0,15) pèse 25 %. Les 20 premiers demi-coups sont échantillonnés selon
+les visites, puis le coup le plus visité est joué. Les coups illégaux sont masqués
+à la recherche et dans l'entropie croisée. La cible de valeur est le résultat
+final vu du joueur au trait, avec perte quadratique.
+
+Par défaut, chaque rang génère 32 parties par itération, effectue 96 simulations
+par coup et conserve 100 000 positions. Il effectue 32 mises à jour AdamW
+par itération avec 128 positions par rang et par mise à jour. Voir
+`python train.py --help` pour les options. Ces valeurs sont des points de départ.
