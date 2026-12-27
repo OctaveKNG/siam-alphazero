@@ -156,7 +156,7 @@ en mémoire jusqu’au rechargement. Les parties humaines ne sont pas plafonnée
 
 Pour utiliser un serveur SSH avec un répertoire de travail distant, remplacer
 HOST par son nom. Chaque copie validée reçoit un nom daté dans models/.
-Sans --model, le serveur choisit la dernière copie au démarrage.
+Sans `--model` et sans résultats locaux, le serveur choisit la dernière copie au démarrage.
 
 ```bash
 python sync_model.py HOST:siam-alphazero/runs/first/latest.pt
@@ -178,12 +178,45 @@ Les poids, les journaux et les résultats locaux sont ignorés par Git.
 python arena.py --source HOST:siam-alphazero/runs/fleet/latest.pt
 ```
 
-Sans --source, seules les copies locales sont évaluées. Pour le jeu, lancer
-`python play.py`. En présence de résultats, chaque nouvelle partie prend le
-champion courant, y compris après un changement de camp. Les coups suivants
-et les annulations gardent son identifiant. Le bouton Classement indique le
-champion et le modèle en jeu. Avec --model, le serveur reste sur les poids
-explicitement choisis. Le navigateur propose 512 simulations par défaut.
+Sans `--source`, seules les copies locales sont évaluées. Pour le jeu, lancer
+`python play.py`. Le sélecteur à côté de chaque animal propose jusqu’à quatre
+bots et **Toi**. Changer de joueur démarre une nouvelle partie. Pour changer
+de camp, choisir **Toi** du côté opposé.
+
+| Joueur | Niveau | Modèle visé | Simulations par défaut |
+| --- | --- | --- | ---: |
+| Trompinou | Débutant | 1 | 32 |
+| Pousse-Caillou | Amateur | 676 | 32 |
+| Éléphantôme | Expert | 2 100 | 128 |
+| RhinocéRoche | Champion | Champion de l’arène | 512 |
+
+Le navigateur choisit les modèles parmi les poids évalués localement. Si une
+version manque, il utilise les cotes Elo pour répartir les profils disponibles.
+Avec `--model`, seul le modèle demandé est disponible. Survoler un portrait
+indique le numéro du modèle et sa cote éventuelle. Le classement signale les
+modèles en jeu. Les identifiants restent fixes pendant la partie, annulations
+comprises. RhinocéRoche adopte le dernier champion au début de la partie suivante.
+
+### Observer un duel
+
+Choisir un bot dans chaque camp, puis **Lancer**. **Pause** suspend la partie
+et **Un coup** permet de la suivre pas à pas. Chaque camp peut utiliser 32, 128
+ou 512 simulations. Le changement s’applique au prochain calcul de ce camp.
+La vitesse de lecture agit sur les animations et le délai entre deux coups.
+Après 200 demi-coups sans victoire, le duel est nul. Les parties de démonstration
+ne modifient pas le classement. Le JSON copié contient les deux joueurs dans
+l’ordre éléphants puis rhinocéros et le budget effectivement utilisé à chaque coup.
+
+Les tests d’interface facultatifs utilisent Playwright et Chromium. Le serveur
+et les modèles sont simulés, les règles sont celles du jeu.
+
+```bash
+python -m pip install playwright
+python -m playwright install chromium
+python -m unittest test_players
+```
+
+### Règles des duels de classement
 
 Le premier modèle sert de référence. Le tournoi compare les nouveaux candidats
 sur 32 ouvertures de deux demi-coups renouvelées à chaque duel, avec inversion des camps, 96 simulations
