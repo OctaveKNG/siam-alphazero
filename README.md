@@ -237,3 +237,21 @@ demi-coups et aux positions indécises avec au plus quatre options encore
 plausibles. Les positions démontrées fournissent une cible de valeur exacte.
 Les autres gardent le résultat de la partie. Les champs JSON `tactical`,
 `plies` et `historical_games` permettent de suivre cette répartition.
+
+
+## Analyser une partie
+
+Le bouton **Copier la partie** ne transmet rien au serveur d’entraînement.
+Pour examiner la séquence copiée, utiliser PowerShell depuis le dépôt.
+
+```powershell
+Get-Clipboard -Raw | python analyse_game.py
+```
+
+On peut aussi enregistrer le JSON dans un fichier et exécuter
+`python analyse_game.py partie.json`. Le résultat signale les gains forcés
+manqués et les coups qui concèdent une défaite lorsque des alternatives
+subsistent dans la profondeur vérifiée. Le champ `ply` commence à 1.
+Le champ `side` vaut 0 pour les éléphants et 1 pour les rhinocéros.
+Une preuve négative compte les demi-coups jusqu’à la défaite, coup joué
+compris. Une alternative sans réfutation à cet horizon peut perdre plus tard.
