@@ -86,3 +86,31 @@ Par défaut, chaque rang génère 32 parties par itération, effectue 96 simulat
 par coup et conserve 100 000 positions. Il effectue 32 mises à jour AdamW
 par itération avec 128 positions par rang et par mise à jour. Voir
 `python train.py --help` pour les options. Ces valeurs sont des points de départ.
+
+## Jouer contre le modèle
+
+Depuis le dossier du projet, lancer le serveur local avec le checkpoint choisi.
+
+```bash
+python play.py --model runs/siam/latest.pt
+```
+
+Le navigateur ouvre http://127.0.0.1:8765/ sur ce PC. Choisir son camp
+démarre une nouvelle partie. Cliquer sur une case du bord pour entrer,
+ou sur un animal puis sa destination. Confirmer avec une flèche.
+Sur un animal en bordure, le menu propose aussi les entrées en force légales.
+Le réglage de recherche change le nombre de simulations par coup.
+Annuler revient au tour humain précédent. La page conserve les coups
+en mémoire jusqu’au rechargement. Les parties humaines ne sont pas plafonnées.
+
+Pour utiliser un serveur SSH avec un répertoire de travail distant, remplacer
+HOST par son nom. Chaque copie validée reçoit un nom daté dans models/.
+Sans --model, le serveur choisit la dernière copie au démarrage.
+
+```bash
+python sync_model.py HOST:siam-alphazero/runs/first/latest.pt
+python play.py
+```
+
+Le modèle reste fixe pendant la session. Pour comparer deux versions, démarrer
+la seconde avec un autre port, par exemple `python play.py --port 8766`.

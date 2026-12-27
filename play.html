@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Siam · Duel contre AlphaZero</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#163d34;background:radial-gradient(ellipse at 30% 40%,#fffdf4,#eee9da);min-height:100vh;font:15px/1.45 system-ui,sans-serif}
+header,main{max-width:1000px;margin:auto;padding:0 24px}
+header,.row,.player{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{height:92px;border-bottom:1px solid #163d3426}
+h1,h2{font-family:Georgia,serif;font-weight:normal;margin:0}
+h1{font-size:38px;letter-spacing:7px}h1 span{color:#bb6333;font-size:30px}
+h2{font-size:27px;line-height:1.2}
+small,.label{font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase}
+main{display:grid;grid-template-columns: minmax(0,1fr) 315px;gap:6%;padding-top:32px;padding-bottom:32px;align-items:center}
+#frame{padding:10px;border:6px solid #143a32;background:#245349;box-shadow:0 5px #112e26,0 20px 34px #273d3529;border-radius:20px}
+#board{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;aspect-ratio:1;border-radius:8px;overflow:hidden;background:#658e78}
+button,select{font:inherit;font-weight:600;cursor:pointer;border:1px solid #224d402f;border-radius:10px;background:#fffcf3;color:inherit;padding:10px 12px}
+button:disabled{opacity:.48;cursor:default}
+button:hover:enabled,select:hover{border-color:#a65829;background:#fbe7be}
+#board button{position:relative;padding:0;border:none;border-radius:0;background:#c1d5b9;display:grid;place-items:center}
+#board button:nth-child(odd){background:#d2dfc5}
+#board .target:after{content:'';position:absolute;inset:41%;background:#43715e;border-radius:100%}
+#board .occupied.target:after{background:none;border:3px dashed #306351;inset:4%;border-radius:16%}
+#board button.target:hover,#board button.selected{background:#ffdf91;box-shadow:inset 0 0 0 3px #ab642e}
+#board .last{box-shadow:inset 0 0 0 4px #db9457}
+.coord{position:absolute;left:5px;bottom:2px;font:11px Georgia;color:#33584e}
+svg{display:block;width:94%;filter:drop-shadow(0 3px 1px #14281e40)}
+.player{padding:12px 4px}.player svg{width:37px}.player b{flex:1}
+aside{display:grid;gap:20px}
+.card{background:#fffdf6c9;border:1px solid #244c3c24;border-radius:19px;padding:20px}
+#status{background:#133e35;color:#fff8df}
+#status small{color:#efbd7c}#status h2{margin-top:7px}p{margin:10px 0 0}
+#options{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#options:empty{display:none}
+#options button{color:#183f35;flex:1;padding:8px;white-space:nowrap}
+#options .choice{background:#ffda8c}
+select{max-width:62%;font-size:14px}
+.card .row+.row{margin-top:12px}
+.primary{background:#1b5043;color:white;flex:1}.primary:hover:enabled{color:#183f35}
+details{font-size:14px}summary{font-weight:bold;cursor:pointer}
+#log{max-height:105px;overflow:auto;font-size:13px;margin-top:8px}
+#log div{padding:5px 0;border-top:1px solid #244c3c1f}
+@media(min-width:801px){main{grid-template-columns:minmax(0,min(575px,70vh)) 315px;justify-content:center}}
+@media(max-width:800px){header{height:64px}h1{font-size:25px}header small{font-size:9px}main{display:flex;flex-direction:column;gap:14px;padding:4px 14px 28px}section,aside{width:min(100%,520px)}aside{gap:12px}.card{padding:15px}.player{font-size:13px;padding:9px 0}.coord{font-size:9px}#frame{padding:5px}}
+</style>
+<header><h1><span>✥</span> SIAM</h1><small id="model">AlphaZero</small></header>
+<main>
+<section>
+<div class="player" id="top"></div>
+<div id="frame"><div id="board"></div></div>
+<div class="player" id="bottom"></div>
+</section>
+<aside>
+<div id="status" class="card" aria-live="polite">
+<small id="count"></small><h2 id="title">Chargement…</h2>
+<p id="hint"></p><div id="options"></div>
+</div>
+<div class="card">
+<label class="row">Ton camp<select id="side"><option value="0">Éléphants</option><option value="1">Rhinocéros</option></select></label>
+<label class="row">Recherche<select id="level"><option value="32">32 simulations</option><option selected value="128">128 simulations</option><option value="512">512 simulations</option></select></label>
+<div class="row"><button id="new" class="primary">Nouvelle partie</button><button id="undo">↶ Annuler</button></div>
+</div>
+<div><div class="label">Derniers coups</div><div id="log"></div></div>
+<details><summary>Comment jouer ?</summary><p>Clique sur un bord pour entrer, ou sélectionne ton animal puis sa destination. La flèche indique son orientation. Pour le tourner ou le sortir, sélectionne sa case et choisis l’action.</p><p>Pousse un rocher hors du plateau. Les animaux alignés vers la poussée ajoutent un point, ceux de face en retirent un. Il faut au moins un point et autant de points que de rochers. Le dernier animal qui pousse vers le rocher gagne, même si c’est celui de l’autre camp.</p></details>
+</aside>
+</main>
+<script>
+const $=id=>document.getElementById(id), arrows=['↑','→','↓','←'], names=['Éléphants','Rhinocéros']
+const coord=s=>'abcde'[s%5]+(1+Math.floor(s/5))
+const rock='<path d="M9 68 27 38 39 36 52 15 68 23 90 67 72 82 32 83Z" fill="#94613f"/><path d="M9 68 27 38 39 36 52 15 68 23 54 32 43 57 32 76Z" fill="#f3cf92"/><path d="M54 32 68 23 90 67 67 58Z" fill="#c28b56"/><path d="M32 76 43 57 54 32 67 58 72 82Z" fill="#dca769"/>'
+function token(c){
+ const dark=c>=6, fill=dark?'#223c53':'#b94926'
+ const elephant='<path d="M45 32Q14 17 20 52Q19 70 35 62L42 56Q50 68 58 56L65 62Q81 70 80 52Q86 17 55 32Z"/><path d="M38 43Q38 25 50 26Q62 25 62 43L55 52V70Q56 74 61 68L65 72Q55 86 46 75L45 52Z" stroke="'+fill+'" stroke-width="2"/>'
+ const rhino='<path d="M32 37Q16 34 25 23L39 30Q50 25 61 30L75 23Q84 34 68 37L65 54 59 72Q50 79 41 72L35 54Z"/><path d="M43 58L50 34L57 58Q50 65 43 58Z" stroke="'+fill+'" stroke-width="2"/>'
+ return '<svg viewBox="0 0 100 100" aria-hidden="true">'+(c===1?rock:
+ '<g transform="rotate('+((c-2)%4*90)+' 50 50)"><circle cx="50" cy="50" r="44" fill="'+fill+'"/><circle cx="50" cy="50" r="39" stroke="#f8e6bf" stroke-opacity=".5" fill="none"/><g fill="#fff1cd"><path d="M39 19 50 5 61 19Z"/>'+(dark?rhino:elephant)+'</g><g fill="'+fill+'"><circle cx="42" cy="44" r="2"/><circle cx="58" cy="44" r="2"/></g></g>')+'</svg>'
+}
+let state, me=0, busy=false, src=null, dst=null
+const words={enter:'Entrée','enter-push':'Entrée en force',push:'Poussée',move:'Marche',rotate:'Rotation',exit:'Sortie'}
+function parse(label){
+ const [k,s,t,u]=label.split(' '), a=+s
+ const b=k==='move'?+t:k==='push'?a+[5,1,-5,-1][+t]:a
+ const d=k==='move'?+u:+t
+ return {label,k,a,b,d,entry:k.startsWith('enter'),desc:words[k]+' '+coord(a)+(a!==b?' → '+coord(b):'')+(k==='exit'?'':' '+arrows[d])}
+}
+function option(text,fn){
+ const b=document.createElement('button');b.textContent=text;b.onclick=fn;$('options').append(b)
+}
+function render(){
+ const {board,legal,moves,winner,iteration}=state, end=winner!==null
+ $('model').textContent='AlphaZero · itération '+iteration
+ $('count').textContent='Coup '+(moves.length+1)
+ $('undo').disabled=busy||moves.length<=me
+ $('new').disabled=$('side').disabled=busy
+ for(const p of [0,1]){
+  const n=board.filter(c=>c>=2&&Math.floor((c-2)/4)===p).length
+  $(p===me?'bottom':'top').innerHTML=token(2+4*p)+'<b>'+names[p]+' · '+(p===me?'Toi':'Bot')+'</b><span>Réserve '+(5-n)+' / 5</span>'
+ }
+ const all=legal.map(parse), selected=all.filter(m=>!m.entry&&m.a===src)
+ const choices=all.filter(m=>src===null?m.entry&&m.a===dst:!m.entry&&m.a===src&&m.b===(dst??src))
+ const last=moves.length?parse(moves.at(-1)):null
+ $('log').replaceChildren()
+ moves.slice(-5).reverse().forEach((m,i)=>{
+  const div=document.createElement('div'), n=moves.length-i
+  div.textContent=n+'. '+((n-1)%2===me?'Toi':'Bot')+' · '+parse(m).desc;$('log').append(div)
+ })
+ if(!moves.length)$('log').textContent='La partie commence.'
+ $('board').replaceChildren()
+ for(let j=0;j<25;j++){
+  const i=20-5*Math.floor(j/5)+j%5,c=board[i], el=document.createElement('button')
+  const own=all.some(m=>!m.entry&&m.a===i)
+  const target=src===null?all.some(m=>m.entry&&m.a===i):selected.some(m=>m.b===i&&i!==src)
+  el.className=[c?'occupied':'',target&&!busy?'target':'',i===src||i===dst?'selected':'',last?.b===i?'last':''].join(' ')
+  el.setAttribute('aria-label',coord(i)+' '+(c===0?'vide':c===1?'rocher':names[+(c>=6)]+' '+arrows[(c-2)%4]))
+  el.innerHTML=(c?token(c):'')+'<span class="coord">'+coord(i)+'</span>'
+  el.onclick=()=>{
+   if(busy||end)return
+   if(src!==null&&target)dst=i
+   else if(own&&src!==i){src=i;dst=null}
+   else{src=null;dst=all.some(m=>m.entry&&m.a===i)?i:null}
+   render()
+  }
+  $('board').append(el)
+ }
+ $('options').replaceChildren()
+ $('title').textContent=end?(winner===me?'Victoire !':'Le bot gagne'):busy?'Le bot réfléchit…':dst!==null?'Case '+coord(dst):src!==null?'Animal en '+coord(src):'À toi de jouer'
+ $('hint').textContent=end?names[winner]+' · '+moves.length+' coups.':busy?'Recherche en cours.':dst!==null?'Confirme le coup et son orientation.':src!==null?'Choisis une destination ou une action sur place.':'Choisis une case du bord ou un de tes animaux.'
+ if(end||busy)return
+ if(src!==null&&dst===null){
+  for(const m of all.filter(m=>m.entry&&m.a===src))option('Entrer '+arrows[m.d],()=>play(m.label))
+ }
+ for(const m of choices)option(m.k==='exit'?'Sortir':m.k==='rotate'?'Tourner '+arrows[m.d]:m.k==='push'?'Pousser '+arrows[m.d]:m.k==='enter-push'?'Entrer en force '+arrows[m.d]:arrows[m.d],()=>play(m.label))
+ if(src!==null||dst!==null)option('×',()=>{src=dst=null;render()})
+}
+async function request(moves,bot=0){
+ const res=await fetch('/turn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({moves,bot})})
+ if(!res.ok)throw Error('Erreur '+res.status)
+ return res.json()
+}
+async function turn(history){
+ if(busy)return
+ busy=true;src=dst=null
+ try{
+  state=await request(history)
+  if(state.winner===null&&state.moves.length%2!==me){render();state=await request(history,+$('level').value)}
+  busy=false;render()
+ }catch(e){busy=false;$('title').textContent='Connexion interrompue';$('hint').textContent='Vérifie le serveur et recharge la page.'}
+}
+function play(label){turn([...state.moves,label])}
+$('new').onclick=()=>turn([])
+$('side').onchange=()=>{me=+$('side').value;turn([])}
+$('undo').onclick=()=>turn(state.moves.slice(0,-(state.moves.length%2===me?2:1)))
+turn([])
+</script>
+</html>
+<style>
+#board{grid-template-rows:repeat(5,minmax(0,1fr));grid-template-columns:repeat(5,minmax(0,1fr))}
+#board button{min-height:0;min-width:0}
+#board svg{position:absolute;width:91%}
+</style>
