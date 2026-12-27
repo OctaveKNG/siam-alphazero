@@ -49,7 +49,7 @@ function displayRanking(table){
  $('rank').hidden=!table.champion
  if(!table.champion)return
  showReports(table.cups||[])
- if(location.hash==='#tournois'&&reports.length){
+ if(['#tournaments','#tournois'].includes(location.hash)&&reports.length){
   showTab(true)
   if(!$('league').open)$('league').showModal()
   window.history.replaceState(null,'',location.pathname+location.search)

@@ -1,13 +1,12 @@
-# Entraîner un modèle
+# Training a Siam bot
 
-[Retour au projet](../README.md) · [Moteur et compilation](engine.md) · [Évaluation](evaluation.md)
+[Back to Siam](../README.md) · [Engine and build instructions](engine.md) · [Evaluation](evaluation.md)
 
-Exécuter les commandes depuis la racine du dépôt. Les dossiers de travail sont dans `runs/`.
+Run commands from the repository root. Keep each experiment in its own directory under `runs/`. To play against a trained bot right away, see the [quick start](../README.md#play-a-round).
 
-## Démarrer
+## Check your setup
 
-Utiliser Python 3.11 ou 3.12 dans un environnement dédié. Pour NVIDIA, installer
-d'abord [PyTorch avec CUDA](https://pytorch.org/get-started/locally/) adapté à la machine.
+Use Python 3.11 or 3.12 in a dedicated environment. On an NVIDIA machine, first install a [CUDA build of PyTorch](https://pytorch.org/get-started/locally/) that matches your setup.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -16,75 +15,80 @@ python -m unittest -v
 python train.py --cpu --iterations 1 --games 2 --sims 4 --limit 12 --updates 2 --batch 8 --out runs/smoke
 ```
 
-Vérifier le nombre de GPU détectés. Sans CUDA le programme utilise le CPU.
-Pour un GPU, lancer `python train.py --out runs/solo`.
+Check that the reported GPU count matches your setup. The last command deliberately runs one small iteration on the CPU. Check for `runs/smoke/latest.pt` before starting a longer run.
 
-### Plusieurs GPU sur une machine Linux
+## Train on one machine
 
-Exemple pour deux cartes. Adapter le nombre de processus au nombre de GPU visibles.
-Chaque processus affecte ses parties et son tampon à une carte. DDP synchronise
-les gradients à chaque mise à jour. La génération des coups et les arbres restent
-sur CPU et peuvent limiter le débit. Comparer les positions par seconde en variant
-`--games` avant un entraînement long. NCCL est utilisé si disponible sur CUDA.
+For a single GPU, run `python train.py --out runs/solo`. The trainer falls back to the CPU when CUDA is unavailable.
+
+| Setting | Default per process |
+| --- | ---: |
+| Self-play games per iteration | 32 |
+| Simulations per move | 96 |
+| Replay buffer capacity | 100,000 positions |
+| Positions per update | 128 |
+| Maximum AdamW updates per iteration | 32 |
+
+The trainer limits updates to about two samples per fresh position, with a minimum of one batch per iteration. Distributed training uses the average number of fresh positions across processes. Run `python train.py --help` for all options.
+
+### Multiple GPUs on Linux
+
+This example uses two GPUs. Set `--nproc-per-node` to the number of visible GPUs.
 
 ```bash
 torchrun --standalone --nproc-per-node=2 train.py --games 32 --sims 96 --iterations 1000 --out runs/siam
 ```
 
-Sous Windows, si torchrun échoue faute de libuv, le lanceur local à deux processus
-utilise Gloo et un fichier temporaire. Test CPU reproduisible avec la commande suivante.
+Each process runs a separate set of games, maintains its own replay buffer and uses one GPU. PyTorch DistributedDataParallel (DDP) synchronizes gradients after each backward pass. The trainer uses NCCL when available on CUDA.
+
+Move generation and tree search still run on the CPU. Try several values of `--games` and compare positions per second before committing to a long run. The [native solver](engine.md#tactical-search) can help if CPU search limits throughput.
+
+### Two processes on Windows
+
+If `torchrun` fails because libuv is unavailable, the local two-process launcher uses Gloo and a temporary file. Try a short CPU run first.
 
 ```bash
 python -m siam.training.local_ddp --cpu --iterations 1 --games 2 --sims 3 --limit 8 --updates 2 --batch 8 --out runs/ddp
 ```
 
-### Reprise
+### Resume a run
 
-Le rang zéro remplace atomiquement latest.pt après chaque itération. Utiliser
-un répertoire distinct par expérience. Pour continuer jusqu'à 2000 itérations au total :
+Rank zero atomically replaces `latest.pt` after every iteration. To continue the two-GPU example up to **2,000 total iterations**, run the following command.
 
 ```bash
 torchrun --standalone --nproc-per-node=2 train.py --out runs/siam --resume runs/siam/latest.pt --iterations 2000
 ```
 
-Garder les mêmes valeurs de `--width` et `--blocks`. Les poids et l'optimiseur
-(y compris son taux d'apprentissage) sont restaurés. Le tampon repart vide.
-La configuration initiale figure dans le checkpoint, les autres options sont
-à redonner au lancement. La trajectoire après reprise peut donc changer.
+Keep `--width` and `--blocks` consistent with the checkpoint. Resuming restores the weights and optimizer, including its learning rate. The replay buffer starts empty. The checkpoint records the original configuration, but you need to supply other nondefault options again. The training trajectory can therefore change after a restart.
 
-## Plusieurs machines sur stockage partagé
+## Train across machines with shared storage
 
-Utiliser un dossier de lots neuf et privé, un seul apprenant et un numéro distinct
-par producteur sur chaque machine. Le chemin partagé des poids doit être
-réservé à ce calcul. Exemple depuis la racine du dépôt, avec une sauvegarde
-existante du réseau standard 64×5 et un répertoire `runs/mixed` déjà créé.
+Create a fresh, private batch directory on shared storage. Use one learner and give each self-play worker on a host a distinct nonnegative number. Reserve the shared checkpoint path for this run.
+
+The example assumes an existing `runs/mixed/` directory and a compatible checkpoint at `runs/seed.pt` with 64 channels and five residual blocks. Choose a target iteration above the checkpoint's current iteration.
+
+Start the learner in one terminal.
 
 ```bash
 python -m siam.training.fleet runs/mixed learn --resume runs/seed.pt --latest runs/mixed/latest.pt --target 1000
+```
+
+While the learner runs, start a worker in another terminal. Repeat with a different number for each additional worker on that host.
+
+```bash
 python -m siam.training.fleet runs/mixed 0 --latest runs/mixed/latest.pt
 ```
 
-Lancer les commandes simultanément dans des processus distincts. Chaque producteur
-utilise un cœur CPU et 96 simulations par coup. L’apprenant reprend les poids et
-l’état AdamW avec un taux de 0,0005. Le tampon commence vide. Les lots en retard
-de plus de 32 versions sont ignorés. Chaque ligne JSON indique les totaux de
-parties et de positions depuis la reprise. Les champs standard_* et varied_*
-portent sur le cycle courant et distinguent victoires par camp, parties tronquées
-et longueur totale hors préfixes. Les résultats d’autojeu servent à détecter les
-déséquilibres. Pour mesurer la force de jeu, utiliser les duels à camps inversés.
+Each worker uses one CPU thread and 96 simulations per move. The learner restores the network and AdamW state, sets the learning rate to 0.0005, and starts with an empty replay buffer. Add `--device cuda` to the learner command for GPU updates. The learner discards batches more than 32 model versions behind.
 
-## Reprise avec adversaires historiques
+### Play against earlier models
 
-Placer des copies de sauvegardes compatibles dans le sous-dossier
-`opponents/` du répertoire des lots. Les producteurs actualisent la liste tous
-les dix lots. Lorsqu’elle est disponible, un quart des lots en moyenne utilise
-un adversaire archivé avec les camps tirés au sort. Seuls les choix du réseau
-courant alimentent le tampon dans ces parties. Une copie datée par itération
-est ajoutée tous les 100 cycles. Utiliser `--device cuda` sur l’apprenant
-pour les mises à jour GPU. Chaque producteur utilise le CPU.
+Place compatible checkpoint copies in the batch directory's `opponents/` subdirectory. Workers refresh the list every ten batches. When earlier models are available, a worker selects one for about a quarter of its batches and assigns sides at random. Only decisions made by the current network enter the replay buffer. The learner saves a snapshot in `opponents/` every 100 iterations.
 
-Jusqu’à un sixième du mini-lot est réservé aux gains forcés en trois
-demi-coups et aux positions indécises avec au plus quatre options encore
-plausibles. Les positions démontrées fournissent une cible de valeur exacte.
-Les autres gardent le résultat de la partie. Les champs JSON `tactical`,
-`plies` et `historical_games` permettent de suivre cette répartition.
+Up to one sixth of a minibatch comes from tactical positions. These include forced wins in three plies and unresolved positions with at most four remaining candidates. Proven positions get an exact value target. The others use the game outcome.
+
+### Read the training log
+
+Each JSON line reports cumulative `games` and `positions` since the run resumed. The `standard_*` and `varied_*` fields cover the current iteration, separating games by opening type. They track wins by side, games that hit the move limit, and total plies excluding the random openings.
+
+Use `tactical`, `plies`, and `historical_games` to monitor the mix of training data. Self-play outcomes help identify imbalances. To compare playing strength, run [duels with the sides reversed](evaluation.md#how-the-arena-picks-a-champion).

@@ -1,111 +1,106 @@
-# Arène, tournois et modèles
+# Arena, tournaments, and model releases
 
-[Retour au projet](../README.md) · [Entraînement](training.md) · [Jouer](play.md)
+[Back to Siam](../README.md) · [Play a game](play.md) · [Training](training.md) · [Tournament results](../results/README.md)
 
-## Jouer contre plusieurs bots sans serveur distant
+## Play against several bots locally
 
-1. Crée un dossier `models/` à la racine du projet. Télécharge le [champion actuel](https://github.com/OctaveKNG/siam-alphazero/releases/latest) et quelques [anciens adversaires](https://github.com/OctaveKNG/siam-alphazero/releases/tag/champion-11100). Garde leurs noms d’origine `siam-*.pt` dans ce dossier. Le fichier `SHA256SUMS` de chaque version permet de vérifier ses téléchargements.
-2. Lance l’arène pour classer les modèles. Elle joue 64 parties par duel. Le [module de recherche natif](engine.md#recherche-tactique) peut accélérer cette étape.
-3. Une fois le classement terminé, lance le jeu sans `--model`.
+1. Create a `models/` directory in the project root. Download the [current champion](https://github.com/OctaveKNG/siam-alphazero/releases/latest) and some [earlier opponents](https://github.com/OctaveKNG/siam-alphazero/releases/tag/champion-11100). Put the files in `models/` with their original `siam-*.pt` names. Each release includes a `SHA256SUMS` file for checking downloads.
+2. Run the arena to rank the models. Each duel takes 64 games. The [native solver](engine.md#tactical-search) can speed this up.
+3. When the arena finishes, start the game without `--model`.
 
 ```bash
 python -m siam.evaluation.arena
 python play.py
 ```
 
-Le menu de chaque camp propose le champion local et jusqu’à trois adversaires moins bien classés. Tu peux conserver le dossier `models/arena/` entre les sessions pour retrouver le classement.
+Each player menu offers the local champion and up to three lower-rated opponents. Keep `models/arena/` between sessions to retain the rankings.
 
-## Suivre les modèles
+## How the arena picks a champion
 
-Lancer un seul évaluateur sur le PC, dans un terminal séparé. Il traite les
-copies locales siam-*.pt, puis échantillonne la dernière sauvegarde du serveur
-SSH toutes les 120 secondes après chaque évaluation. Remplacer HOST par le
-nom du serveur. Le dossier models/arena conserve les versions et les résultats.
-Les poids, les journaux et les résultats locaux sont ignorés par Git.
+The first model takes the title by default. Each challenger then faces the reigning champion on 32 new openings. Each opening fixes the first two turns. The models play it twice, switching sides, for 64 games in total.
+
+- Each move gets 96 simulations with no exploration noise.
+- A win earns one point. If neither side wins within 200 individual turns, each gets half a point.
+- The challenger needs at least **55% of the points** to take the title. A narrow match win can leave the champion in place.
+
+The highest Elo rating and the title can belong to different models. Ratings come from a regularized Bradley–Terry model fitted to the full match history and centered on 1,500. The history includes older duels played with 32 simulations per move. Ratings cover only evaluated models and depend on the openings and search budgets used.
+
+## Follow an ongoing training run
+
+Run one evaluator in a separate terminal on the computer where you play. Replace `HOST` and the path with your SSH host and the location of the training checkpoint.
 
 ```bash
 python -m siam.evaluation.arena --source HOST:siam-alphazero/runs/fleet/latest.pt
 ```
 
-Sans `--source`, seules les copies locales sont évaluées. Pour jouer, utiliser `python play.py` dans un autre terminal.
+The evaluator processes local `models/siam-*.pt` files first, then checks the remote checkpoint every 120 seconds after each evaluation. If SSH fails, it keeps the results and retries on the next cycle. Leave the evaluator running for continued synchronization. Without `--source`, it processes only local checkpoints.
 
-### Règles des duels de classement
+Run `python play.py` in another terminal. The game keeps the same opponent until your next game, even if a challenger wins the title. Git ignores local weights, logs, and the arena records under `models/arena/`.
 
-Le premier modèle sert de référence. Le tournoi compare les nouveaux candidats
-sur 32 ouvertures de deux demi-coups renouvelées à chaque duel, avec inversion des camps, 96 simulations
-par coup sans bruit et une limite de 200 demi-coups. Une nulle rapporte un
-demi-point. La promotion exige au moins 55 % des points. Une victoire serrée
-peut ainsi laisser le titre au champion. Les cotes relatives sont recalculées en ajustant un modèle de Bradley-Terry
-régularisé sur tout l’historique, avec une moyenne de 1 500. Il inclut les
-anciens duels à 32 simulations. Ce classement
-est indicatif et peut différer du titre. Les résultats dépendent des ouvertures
-et du budget de recherche. Seules les sauvegardes effectivement évaluées
-participent. Une erreur SSH conserve les résultats et entraîne une nouvelle
-tentative au cycle suivant. L'évaluateur doit rester actif pour la synchronisation.
+## Tournaments
 
-## Tournois et classement
+[See the first tournament and win rates by side](../results/README.md)
 
-[Résultats de la première édition et victoires par camp](../results/README.md)
+Eight frozen models play a round robin using MCTS-Solver. All 28 matchups use the same 32 openings, with two preset moves per opening. The players switch sides for the second game of each pair. The tournament uses 96 simulations per move, no search noise, and the same scoring and 200-turn limit as the arena.
 
-Le tournoi compare huit versions figées du réseau avec MCTS-Solver. Chaque
-paire de modèles joue 32 ouvertures communes à toute l’édition, une fois par
-camp. Les deux premiers demi-coups de chaque ouverture sont imposés. Ensuite
-chaque coup dispose de 96 simulations, sans bruit. Une victoire vaut un point.
-À 200 demi-coups sans victoire, la partie est comptée nulle et chaque camp
-reçoit un demi-point. Les ex æquo sont départagés par les points entre eux,
-puis par le nombre de victoires et enfin par l’ancienneté du modèle.
+Ties go first to the player with more points against the other tied players, then to the player with more wins, then to the earlier model.
 
-Lancer `python -m siam.evaluation.tournament ROOT RANG` sur le stockage partagé, avec un
-rang distinct de 0 à 27. `ROOT` désigne le répertoire de l’entraînement
-distribué qui contient les modèles `opponents/step-*.pt`. Chaque processus
-attend les modèles nécessaires. Après l’édition 2 200, les quatre premiers
-affrontent quatre nouveaux modèles à l’itération 4 000, puis toutes les
-4 000 itérations jusqu’à 32 000. Les rapports sont dans `cups/`. Les
-résultats par camp sont dans `sides/`. Pour retrouver un relevé plus ancien,
-`python -m siam.evaluation.tournament ROOT RANG --replay 2200` rejoue le duel et vérifie
-que son score est identique avant d’enregistrer le détail.
+### Run a tournament on shared storage
 
-Sur le poste de jeu, lancer les deux commandes dans des terminaux distincts.
-Remplacer `HOTE` et le chemin par ceux de l’entraînement.
+Run one worker per matchup with a distinct `RANK` from 0 to 27. Replace `ROOT` with the distributed training directory that holds `opponents/step-*.pt`.
 
-```powershell
-python -m siam.evaluation.arena --cups --source HOTE:siam-alphazero/runs/fleet/marathon/latest.pt
+```bash
+python -m siam.evaluation.tournament ROOT RANK
+```
+
+Workers wait for the required snapshots. After the first tournament at iteration 2,200, the top four face four new models at iteration 4,000. The process repeats every 4,000 iterations through 32,000.
+
+Reports go into `cups/` and results by side into `sides/`. To reconstruct an earlier matchup, run `python -m siam.evaluation.tournament ROOT RANK --replay 2200`. The replay checks that the score matches the original before saving the breakdown.
+
+### View rankings in the game
+
+On the computer where you play, run these commands in separate terminals. Replace `HOST` and the remote path with your training setup.
+
+```bash
+python -m siam.evaluation.arena --cups --source HOST:siam-alphazero/runs/fleet/marathon/latest.pt
 python play.py
 ```
 
-Le bouton **Classement** donne accès aux tournois et aux duels. Un vainqueur
-de tournoi encore inédit est évalué contre le champion. Pour prendre le titre,
-il faut obtenir au moins 55 % des points sur 64 parties. Une partie commencée
-garde le même adversaire jusqu’au bout.
+Open **Rankings** to switch between **Tournaments** and **Elo & duels**. The arena evaluates any tournament winner it has yet to test. That winner still needs 55% of the points against the champion to take the title.
 
-Pour comparer deux modèles depuis le plateau initial dans les conditions
-de l’interface, utiliser `python -m siam.evaluation.standard_duel modele-a.pt modele-b.pt`.
-La commande joue une partie par camp à 512 simulations et imprime les deux
-parties en JSON, une par ligne.
+To compare two models from the initial board with the strongest search setting in the interface, run the following command.
 
-## Sauvegarde des champions sur GitHub
+```bash
+python -m siam.evaluation.standard_duel model-a.pt model-b.pt
+```
 
-Sur la machine qui exécute l’arène, `python -m siam.checkpoints.publish` prépare et
-vérifie la sélection hors ligne. Avec `--publish`, le script utilise
-l’authentification Git HTTPS configurée pour le dépôt privé
-`OctaveKNG/siam-alphazero`. Il vérifie l’empreinte de chaque fichier local et
-de chaque fichier envoyé avant de publier le brouillon. Une nouvelle exécution
-conserve les fichiers déjà vérifiés.
+The command plays two games at 512 simulations per move, switching sides for the second game. It prints one JSON record per game.
+
+## Prepare a champion release
+
+On the arena machine, preview the release notes and verify the selected files offline.
+
+```bash
+python -m siam.checkpoints.publish
+```
+
+The one-time `--include-history` option adds earlier solver-v3 champions, the highest-rated model, and tournament winners. Wait until the arena has evaluated every tournament winner before using it.
+
+### Private repository publishing
+
+**The publisher requires the configured repository to be private.** It refuses uploads while `OctaveKNG/siam-alphazero` is public. Offline preparation and downloads of existing releases still work.
+
+When the repository is private, the following command uses the Git HTTPS credentials configured on the arena machine. It checks each local file and each uploaded asset before publishing the draft. A retry reuses files that already passed verification.
 
 ```bash
 python -m siam.checkpoints.publish --publish
 ```
 
-Pour suivre une arène en cours, installer `psutil` puis remplacer `PID` par le
-numéro de processus de `siam.evaluation.arena`. Le suivi vérifie le champion courant, puis
-publie chaque nouvelle promotion dans une Release distincte. Il s’arrête avec
-l’arène. L’entraînement et les duels continuent si GitHub est indisponible.
+To follow an active arena, replace `PID` with the process ID of `siam.evaluation.arena`.
 
 ```bash
 python -m pip install psutil
 python -m siam.checkpoints.publish --publish --watch-pid PID
 ```
 
-L’option ponctuelle `--include-history` permet de préparer une première sélection
-avec les anciens champions de solver-v3, le meilleur Elo et les gagnants des
-tournois. Attendre que l’arène ait évalué tous les vainqueurs avant de l’utiliser.
+The watcher checks the current champion, then creates a separate release for each new promotion. It stops when the arena exits. Training and duels can continue if GitHub is unavailable.

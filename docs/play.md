@@ -1,90 +1,79 @@
-# Jouer et analyser une partie
+# Playing Siam
 
-[Retour au projet](../README.md) · [Configurer l’arène](evaluation.md)
+[Back to Siam](../README.md) · [Set up the arena](evaluation.md) · [Analyze a game](#analyze-a-game)
 
-Ouvrir **Règles** pour les exemples illustrés et l’exercice de poussée. Le globe à côté permet de changer de langue, même pendant une partie. Le navigateur mémorise le choix sur cet appareil.
+## Play your first game
 
-## Jouer contre le modèle
-
-Depuis le dossier du projet, lancer le serveur local avec le checkpoint choisi.
+[Download the champion](https://github.com/OctaveKNG/siam-alphazero/releases/latest) and follow the [quick start](../README.md#play-a-round). If you already have a trained model, run this command from the project folder with the path to its checkpoint.
 
 ```bash
 python play.py --model runs/siam/latest.pt
 ```
 
-Le navigateur ouvre http://127.0.0.1:8765/ sur ce PC. Choisir son camp
-démarre une nouvelle partie. Cliquer sur une case du bord pour entrer,
-ou sur un animal puis sa destination. Confirmer avec une flèche.
-Sur un animal en bordure, le menu propose aussi les entrées en force légales.
-Le réglage de recherche change le nombre de simulations par coup.
-Annuler revient au tour humain précédent. La page conserve les coups
-en mémoire jusqu’au rechargement. Les parties humaines ne sont pas plafonnées.
+The board opens at [127.0.0.1:8765](http://127.0.0.1:8765/) on your computer. The game starts in English. Use the globe to change languages at any time. Your browser remembers your choice on this device.
 
-Pour utiliser un serveur SSH avec un répertoire de travail distant, remplacer
-HOST par son nom. Chaque copie validée reçoit un nom daté dans models/.
-Sans `--model` et sans résultats locaux, le serveur choisit la dernière copie au démarrage.
+1. **Enter the board.** Elephants go first. Click a red dot on the edge, then an arrow to choose which way your animal faces.
+2. **Move or push.** Click one of your animals, then the square you want to move to. The triangle shows which way your animal can push. If an animal occupies an edge square, select that square to see any legal **Push in** options.
+3. **Check who gets the win.** When a rock leaves the board, look back along the line. The first animal facing the direction of the push wins for its side. That could be your opponent, even on your turn.
+
+Open **Rules** to see two examples side by side. In the pushing exercise, turn the rhino to see which way it needs to face to help move two rocks. The exercise leaves your position untouched.
+
+**Undo** takes you back to your previous turn. Games against a human have no move limit. The browser keeps the moves until you reload or start a new game. Use **Copy game** first if you want to save them.
+
+## Choose a side and an opponent
+
+Run `python play.py` to play against the bots in your [local arena](evaluation.md). Open the portrait menu next to either animal and select **You** to take that side. Changing players starts a new game.
+
+| Opponent | Level | Preferred model | Default simulations per move |
+| --- | --- | --- | ---: |
+| Trompinou | Beginner | 1 | 32 |
+| Pousse-Caillou | Amateur | 676 | 32 |
+| Éléphantôme | Expert | 2,100 | 128 |
+| RhinocéRoche | Champion | Local arena champion | 512 |
+
+The menus offer up to four bots. If a preferred model is missing, the game uses the available Elo ratings to choose opponents across a range of strengths. With `--model`, only the specified model is available.
+
+Hover over a portrait to see the model number and its rating, if available. **Rankings** marks the models in play. Each bot keeps the same model for the entire game, even after an undo. If the arena crowns a new champion, RhinocéRoche switches at the start of your next game.
+
+## Watch a bot duel
+
+Choose a bot on each side and press **Start**. Press **Pause** to study a position or **One move** to advance a single turn.
+
+- **Simulations** controls how much each bot searches. Choose 32, 128, or 512 for each side. The change takes effect the next time that bot starts thinking.
+- **Speed** controls the animations and the delay between moves.
+- After 200 moves without a winner, the game ends in a draw. Each player's turn counts as one move. Exhibition games leave the rankings unchanged.
+
+## Analyze a game
+
+**Copy game** puts a JSON record on your clipboard. It includes the moves, the players in elephant–rhino order, and the actual simulation budget for each move. Nothing goes to the training server.
+
+In PowerShell, run this command from the project folder to analyze the copied game.
+
+```powershell
+Get-Clipboard -Raw | python -m siam.evaluation.analyse_game
+```
+
+You can also save the JSON as `game.json` and run `python -m siam.evaluation.analyse_game game.json`.
+
+The report flags missed forced wins and moves that allow a forced loss when another move survives the search. The `ply` field counts individual turns from 1. The `side` field uses 0 for elephants and 1 for rhinos. A negative proof gives the number of turns until defeat, including the move just played. An alternative may still lose beyond the search horizon.
+
+## Use a checkpoint from another machine
+
+Replace `HOST` with the SSH host and adjust the remote path to match your training run.
 
 ```bash
 python -m siam.checkpoints.sync HOST:siam-alphazero/runs/first/latest.pt
 python play.py
 ```
 
-Le modèle reste fixe pendant une partie. Le bouton **Copier la partie** exporte les coups et les budgets de simulation en JSON. Pour comparer deux versions, démarrer
-la seconde avec un autre port, par exemple `python play.py --port 8766`.
+Each verified copy gets a timestamped filename in `models/`. Without `--model` or local arena results, the server picks the latest copy at startup. To compare two versions, launch a second server on another port with `python play.py --model other.pt --port 8766`.
 
-## Choisir les joueurs
+## Test the interface
 
-Pour jouer avec les modèles classés dans [l’arène locale](evaluation.md), lancer
-`python play.py`. Le sélecteur à côté de chaque animal propose jusqu’à quatre
-bots et **Toi**. Changer de joueur démarre une nouvelle partie. Pour changer
-de camp, choisir **Toi** du côté opposé.
-
-| Joueur | Niveau | Modèle visé | Simulations par défaut |
-| --- | --- | --- | ---: |
-| Trompinou | Débutant | 1 | 32 |
-| Pousse-Caillou | Amateur | 676 | 32 |
-| Éléphantôme | Expert | 2 100 | 128 |
-| RhinocéRoche | Champion | Champion de l’arène | 512 |
-
-Le navigateur choisit les modèles parmi les poids évalués localement. Si une
-version manque, il utilise les cotes Elo pour répartir les profils disponibles.
-Avec `--model`, seul le modèle demandé est disponible. Survoler un portrait
-indique le numéro du modèle et sa cote éventuelle. Le classement signale les
-modèles en jeu. Les identifiants restent fixes pendant la partie, annulations
-comprises. RhinocéRoche adopte le dernier champion au début de la partie suivante.
-
-### Observer un duel
-
-Choisir un bot dans chaque camp, puis **Lancer**. **Pause** suspend la partie
-et **Un coup** permet de la suivre pas à pas. Chaque camp peut utiliser 32, 128
-ou 512 simulations. Le changement s’applique au prochain calcul de ce camp.
-La vitesse de lecture agit sur les animations et le délai entre deux coups.
-Après 200 demi-coups sans victoire, le duel est nul. Les parties de démonstration
-ne modifient pas le classement. Le JSON copié contient les deux joueurs dans
-l’ordre éléphants puis rhinocéros et le budget effectivement utilisé à chaque coup.
-
-Les tests d’interface facultatifs utilisent Playwright et Chromium. Le serveur
-et les modèles sont simulés, les règles sont celles du jeu.
+The optional browser tests use Playwright and Chromium. They simulate the server and bot responses while running the actual game rules.
 
 ```bash
 python -m pip install playwright
 python -m playwright install chromium
 python -m unittest tests.test_players
 ```
-
-## Analyser une partie
-
-Le bouton **Copier la partie** ne transmet rien au serveur d’entraînement.
-Pour examiner la séquence copiée, utiliser PowerShell depuis le dépôt.
-
-```powershell
-Get-Clipboard -Raw | python -m siam.evaluation.analyse_game
-```
-
-On peut aussi enregistrer le JSON dans un fichier et exécuter
-`python -m siam.evaluation.analyse_game partie.json`. Le résultat signale les gains forcés
-manqués et les coups qui concèdent une défaite lorsque des alternatives
-subsistent dans la profondeur vérifiée. Le champ `ply` commence à 1.
-Le champ `side` vaut 0 pour les éléphants et 1 pour les rhinocéros.
-Une preuve négative compte les demi-coups jusqu’à la défaite, coup joué
-compris. Une alternative sans réfutation à cet horizon peut perdre plus tard.

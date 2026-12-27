@@ -25,12 +25,12 @@ def selection(rows, cups, include_history=False):
     champion = rows[-1]["champion"]
     if entries[champion].get("engine") != "solver-v3":
         raise ValueError("Expected a solver-v3 champion")
-    selected = {champion: ["Champion en jeu"]}
+    selected = {champion: ["Reigning champion"]}
     if include_history:
         eligible = {k: r for k, r in entries.items() if r.get("engine") == "solver-v3"}
         scores = arena.leaderboard(rows)
         best = max(eligible, key=lambda k: scores[k]["elo"])
-        selected.setdefault(best, []).append(f'Meilleur Elo du relevé ({scores[best]["elo"]})')
+        selected.setdefault(best, []).append(f'Highest Elo at release ({scores[best]["elo"]})')
         for c in reversed(cups):
             winner = c["standings"][0]
             keys = [k for k, r in eligible.items() if r["iteration"] == winner["step"]]
@@ -38,10 +38,10 @@ def selection(rows, cups, include_history=False):
                 raise ValueError(f'Expected one evaluated cup winner at step {winner["step"]}')
             key = keys[0]
             selected.setdefault(key, []).append(
-                f'Tournoi {c["stage"]} ({winner["points"]:g} pts)')
+                f'Tournament {c["stage"]} ({winner["points"]:g} pts)')
         for k, r in reversed(eligible.items()):
             if k == r["champion"] and k != champion:
-                selected.setdefault(k, []).append("Ancien champion")
+                selected.setdefault(k, []).append("Former champion")
     return [(entries[k], ", ".join(roles)) for k, roles in selected.items()]
 
 
@@ -51,14 +51,14 @@ def prepare(rows, cups, include_history=False):
     step = int(champion["iteration"])
     by_key = {row["key"]: row["iteration"] for row in rows}
     notes = [
-        f'Pour jouer contre le champion, télécharge **siam-{step}.pt** et lance '
-        f'`python play.py --model siam-{step}.pt`.',
-        f'Duel de promotion contre le modèle {by_key[champion["against"]]} avec '
-        f'{champion["wins"]} victoires, {champion["draws"]} nulles et '
-        f'{champion["losses"]} défaites à {champion["sims"]} simulations par coup.',
-        "Les fichiers PyTorch contiennent les poids, la configuration et l’état de "
-        "l’optimiseur. Le tampon d’autojeu reste séparé.",
-        "| Fichier | Sélection |\n| --- | --- |",
+        f'Download **siam-{step}.pt** and run `python play.py --model siam-{step}.pt` '
+        'to play against the champion.',
+        f'Model {step} won the title against model {by_key[champion["against"]]} '
+        f'at {champion["sims"]} simulations per move '
+        f'({champion["wins"]} W, {champion["draws"]} D, {champion["losses"]} L).',
+        "Each PyTorch checkpoint includes the model weights, training configuration, "
+        "and optimizer state. The replay buffer starts empty when you resume training.",
+        "| File | Selection |\n| --- | --- |",
     ]
     assets, checksums = {}, []
     for row, label in models:

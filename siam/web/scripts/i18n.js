@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id)
 const arrows=['↑','→','↓','←']
 const coord=s=>'abcde'[s%5]+(1+Math.floor(s/5))
 const botNames=['','Trompinou','Pousse-Caillou','Éléphantôme','RhinocéRoche']
-let lang='fr', names, words
+let lang='en', names, words
 const t=(key,values={})=>languages[lang][key].replace(/\{(\w+)\}/g,(_,name)=>values[name])
 const fmt=n=>n.toLocaleString(document.documentElement.lang).replaceAll('\u202f','\u00a0')
 const directionLabel=i=>t(['faceUp','faceRight','faceDown','faceLeft'][i])

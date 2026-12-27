@@ -18,7 +18,7 @@ python -m pip install -r requirements.txt
 python play.py --model champion.pt
 ```
 
-The board opens in your browser. Use the globe to switch from French to **English**, **Spanish**, or **Pirate** (French pirate slang). If you pick Pirate, keep an eye on the rhino in the logo.
+The game opens in your browser. **English** is the default language. Use the globe to switch to **French**, **Spanish**, or **Pirate** (French pirate slang). If you pick Pirate, keep an eye on the rhino in the logo.
 
 **Elephants go first.** Pick a red dot on the edge, then an arrow to tell your elephant which way to face. Open **Rules** and try turning the rhino until you can push two rocks at once. Your game will be right where you left it.
 
@@ -36,6 +36,8 @@ The quick start loads a single opponent. With several bots ranked in your [local
 
 ## Behind the board
 
-The project guides are in French. Explore [replays and controls](docs/play.md), [training](docs/training.md), [the engine](docs/engine.md), [tournaments](docs/evaluation.md), or [past results](results/README.md).
+Learn [how to play and analyze a game](docs/play.md), [run a tournament](docs/evaluation.md#tournaments), or [see which side won more often](results/README.md#which-side-won-more-often).
+
+Curious how the bots learn? Explore [the game engine](docs/engine.md) or [train your own opponent](docs/training.md).
 
 [MIT license](LICENSE) · [Jersey 15 font license](siam/web/assets/OFL-Jersey15.txt)

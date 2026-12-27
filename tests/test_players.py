@@ -123,6 +123,8 @@ class Players(unittest.TestCase):
     def test_language_and_push_lesson_preserve_selection(self):
         p = self.page
         p.click('[aria-label^="c1 "]')
+        self.assertEqual(p.locator("#language").input_value(), "en")
+        self.assertEqual(p.locator("#help").text_content(), "Rules")
         for language, help_text in (("en", "Rules"), ("es", "Reglas"),
                                     ("pirate", "Code"), ("fr", "Règles")):
             with self.subTest(language=language):
@@ -140,8 +142,8 @@ class Players(unittest.TestCase):
                 self.assertEqual(p.locator("#options .direction").count(), 4)
                 self.assertEqual(p.evaluate("state.moves"), [])
         self.assertEqual(self.calls, [])
-        p.select_option("#language", "en")
         p.reload()
         p.wait_for_selector("#board button")
-        self.assertEqual(p.locator("#language").input_value(), "en")
-        self.assertEqual(p.locator("html").get_attribute("lang"), "en")
+        self.assertEqual(p.locator("#language").input_value(), "fr")
+        self.assertEqual(p.locator("html").get_attribute("lang"), "fr")
+        self.assertEqual(p.locator("#help").text_content(), "Règles")

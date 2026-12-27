@@ -17,13 +17,30 @@ class ReleaseTests(unittest.TestCase):
                 dict(key="c", champion="c", iteration=3, engine="solver-v3"),
                 dict(key="d", champion="c", iteration=4, engine="solver-v3")]
         cups = [dict(stage=4, standings=[dict(step=2, points=275)])]
-        self.assertEqual(pm.selection(rows, cups), [(rows[2], "Champion en jeu")])
+        self.assertEqual(pm.selection(rows, cups), [(rows[2], "Reigning champion")])
         with patch.object(pm.arena, "leaderboard", return_value={
                 k: dict(elo=v) for k, v in zip("abcd", (1000, 1150, 1200, 1205))}):
             models = pm.selection(rows, cups, True)
         self.assertEqual([r["key"] for r, _ in models], ["c", "d", "b"])
-        self.assertIn("Tournoi 4", models[2][1])
-        self.assertIn("Ancien champion", models[2][1])
+        self.assertIn("Highest Elo at release", models[1][1])
+        self.assertIn("Tournament 4", models[2][1])
+        self.assertIn("Former champion", models[2][1])
+
+    def test_release_notes_include_the_model_and_the_match_in_english(self):
+        raw = b"checkpoint"
+        key = hashlib.sha256(raw).hexdigest()
+        rows = [dict(key="first", iteration=1),
+                dict(key=key, iteration=2, champion=key, engine="solver-v3",
+                     against="first", wins=38, draws=2, losses=24, sims=96)]
+        with (patch.object(pm.arena, "STORE") as store,
+              patch.object(pm.arena, "decode", return_value=(None, 2))):
+            store.__truediv__.return_value.read_bytes.return_value = raw
+            info, files = pm.prepare(rows, [])
+        self.assertIn("Download **siam-2.pt**", info["body"])
+        self.assertIn("python play.py --model siam-2.pt", info["body"])
+        self.assertIn("model 1 at 96 simulations per move (38 W, 2 D, 24 L)", info["body"])
+        self.assertIn("| `siam-2.pt` | Reigning champion |", info["body"])
+        self.assertEqual(files["siam-2.pt"], raw)
 
     def setUp(self):
         self.enterContext(patch.object(pm, "print", create=True))
