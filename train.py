@@ -13,12 +13,16 @@ from symmetry import augment
 from az import ACTIONS, Net, selfplay
 
 
-def batch(memory, size, rng, device):
+def batch(memory, size, rng, device, tactics=None):
     boards = np.empty((size, 25), np.uint8)
     policy = np.full((size, ACTIONS), -1, np.float32)
     values = np.empty(size, np.float32)
-    for i, index in enumerate(rng.integers(len(memory), size=size)):
-        boards[i], ids, probs, values[i] = memory[index]
+    special = min(size // 6, len(tactics)) if tactics else 0
+    picks = [memory[i] for i in rng.integers(len(memory), size=size-special)]
+    if special:
+        picks.extend(tactics[i] for i in rng.choice(len(tactics), size=special, replace=False))
+    for i, (board, ids, probs, z) in enumerate(picks):
+        boards[i], values[i] = board, z
         policy[i, ids] = probs
     boards, policy = augment(boards, policy, rng.integers(8, size=size))
     return [torch.as_tensor(a, device=device) for a in (boards, policy, values)]

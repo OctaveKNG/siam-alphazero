@@ -4,3 +4,8 @@ runs/
 __pycache__/
 .venv/
 models/
+siam_proof.dll
+siam_proof.so
+siam_proof.dylib
+siam_proof.pdb
+proof.lib

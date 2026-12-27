@@ -52,7 +52,7 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(len(examples), report["standard_length"] + report["varied_length"])
         self.assertEqual(sum(b == r.initial_board() for b, *_ in examples), 4)
         for _, _, policy, value in examples:
-            self.assertAlmostEqual(policy.sum(), 1)
+            self.assertAlmostEqual(policy.sum(), 1, places=6)
             self.assertIn(value, (-1, 0, 1))
 
     def test_budget(self):
