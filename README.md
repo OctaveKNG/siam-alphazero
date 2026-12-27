@@ -1,9 +1,37 @@
-﻿# Siam AlphaZero
+# Siam AlphaZero
 
 Entraînement PyTorch par autojeu pour Siam(5,5). Aucun poids préentraîné.
-Le moteur [siam_rules.py](https://github.com/OctaveKNG/siam-solved/blob/f073dce5a4ed943d3c5f028b8c85cc28cc65eb1d/python/siam_rules.py)
-est repris sous licence MIT du dépôt de l'auteur. Voir la section *The Game* de
-[Solving and Explaining Small Variants of Siam](https://github.com/OctaveKNG/siam-solved/blob/main/paper/siam.tex).
+Le moteur local `siam_rules.py` conserve sa licence MIT. L’apprentissage
+utilise exclusivement le jeu standard, l’autojeu et les poids du projet.
+
+## Recherche tactique
+
+Avant de lancer un entraînement ou un serveur, compiler le module dans le
+répertoire du dépôt. Sous Linux, utiliser la commande suivante.
+
+```bash
+g++ -std=c++17 -O3 -shared -fPIC proof.cpp -o siam_proof.so
+```
+
+Sous Windows, avec Zig 0.13 installé dans le PATH, utiliser PowerShell.
+
+```powershell
+zig c++ -std=c++17 -O3 -fno-exceptions -fno-rtti -nostdlib++ -shared proof.cpp -o siam_proof.dll
+```
+
+Vérifier le chargement avec `python -c "import proof; print(bool(proof.NATIVE))"`.
+Sans bibliothèque, la référence Python traite les quatre premiers demi-coups à
+la racine. Elle est plus lente. La variable SIAM_PYTHON_ONLY=1 force ce mode.
+
+Le solveur distingue la preuve d’une victoire ou défaite et une estimation.
+À la racine, le premier demi-coup est celui du joueur. Un coup est réfuté si
+l’adversaire peut ensuite forcer une victoire en trois demi-coups au plus.
+Avec le module natif, une recherche d’au moins 128 simulations vérifie aussi
+les gains en cinq demi-coups. L’arbre remonte une victoire dès qu’un coup
+gagne avec certitude, mais il faut réfuter tous les coups pour prouver une
+défaite. Une branche cyclique reçoit une estimation neutre sans preuve de nulle.
+La recherche mémorise les évaluations du réseau pendant un appel. L’autojeu
+conserve le sous-arbre choisi quand les deux côtés utilisent le même réseau.
 
 ## Démarrer
 
@@ -60,7 +88,7 @@ La configuration initiale figure dans le checkpoint, les autres options sont
 - Une poussée doit avoir une force nette au moins égale à 1 et au nombre de
   rochers. Le dernier animal orienté dans le sens de la poussée avant le rocher
   expulsé gagne pour son camp, même si le camp adverse a joué.
-- L'article compte les parties infinies comme nulles. Pour borner le coût, une
+- Pour borner le coût de l’autojeu, une
   partie encore en cours à `--limit 200` demi-coups reçoit la valeur 0.
   Aucune nulle automatique par répétition. Surveiller la colonne E/R/cap
   (victoires de chaque camp puis parties tronquées). Augmenter la limite si
@@ -83,7 +111,7 @@ les visites, puis le coup le plus visité est joué. Les coups illégaux sont ma
 final vu du joueur au trait, avec perte quadratique.
 
 Par défaut, chaque rang génère 32 parties par itération, effectue 96 simulations
-par coup et conserve 100 000 positions. Il effectue 32 mises à jour AdamW
+par coup et conserve 100 000 positions. Il effectue au plus 32 mises à jour AdamW
 par itération avec 128 positions par rang et par mise à jour. Voir
 `python train.py --help` pour les options. Ces valeurs sont des points de départ.
 
@@ -112,7 +140,7 @@ python sync_model.py HOST:siam-alphazero/runs/first/latest.pt
 python play.py
 ```
 
-Le modèle reste fixe pendant la session. Pour comparer deux versions, démarrer
+Le modèle reste fixe pendant une partie. Le bouton **Copier la partie** exporte les coups et les budgets de simulation en JSON. Pour comparer deux versions, démarrer
 la seconde avec un autre port, par exemple `python play.py --port 8766`.
 
 ## Jouer contre le champion
@@ -135,11 +163,12 @@ champion et le modèle en jeu. Avec --model, le serveur reste sur les poids
 explicitement choisis. Le navigateur propose 512 simulations par défaut.
 
 Le premier modèle sert de référence. Le tournoi compare les nouveaux candidats
-sur 16 ouvertures fixes de deux demi-coups, avec inversion des camps, 32 simulations
+sur 32 ouvertures de deux demi-coups renouvelées à chaque duel, avec inversion des camps, 96 simulations
 par coup sans bruit et une limite de 200 demi-coups. Une nulle rapporte un
 demi-point. La promotion exige au moins 55 % des points. Une victoire serrée
-peut ainsi laisser le titre au champion. Les cotes Elo locales démarrent à 1500
-et sont mises à jour par lot de 32 parties avec K=12 par partie. Ce classement
+peut ainsi laisser le titre au champion. Les cotes relatives sont recalculées en ajustant un modèle de Bradley-Terry
+régularisé sur tout l’historique, avec une moyenne de 1 500. Il inclut les
+anciens duels à 32 simulations. Ce classement
 est indicatif et peut différer du titre. Les résultats dépendent des ouvertures
 et du budget de recherche. Seules les sauvegardes effectivement évaluées
 participent. Une erreur SSH conserve les résultats et entraîne une nouvelle
@@ -190,3 +219,19 @@ parties et de positions depuis la reprise. Les champs standard_* et varied_*
 portent sur le cycle courant et distinguent victoires par camp, parties tronquées
 et longueur totale hors préfixes. Les résultats d’autojeu servent à détecter les
 déséquilibres. Pour mesurer la force de jeu, utiliser les duels à camps inversés.
+
+## Reprise avec adversaires historiques
+
+Placer des copies de sauvegardes compatibles dans le sous-dossier
+`opponents/` du répertoire des lots. Les producteurs actualisent la liste tous
+les dix lots. Lorsqu’elle est disponible, un quart des lots en moyenne utilise
+un adversaire archivé avec les camps tirés au sort. Seuls les choix du réseau
+courant alimentent le tampon dans ces parties. Une copie datée par itération
+est ajoutée tous les 100 cycles. Utiliser `--device cuda` sur l’apprenant
+pour les mises à jour GPU. Chaque producteur utilise le CPU.
+
+Jusqu’à un sixième du mini-lot est réservé aux gains forcés en trois
+demi-coups et aux positions indécises avec au plus quatre options encore
+plausibles. Les positions démontrées fournissent une cible de valeur exacte.
+Les autres gardent le résultat de la partie. Les champs JSON `tactical`,
+`plies` et `historical_games` permettent de suivre cette répartition.

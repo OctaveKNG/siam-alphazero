@@ -40,6 +40,7 @@ select{max-width:62%;font-size:14px}
 .card .row+.row{margin-top:12px}
 .primary{background:#1b5043;color:white;flex:1}.primary:hover:enabled{color:#183f35}
 details{font-size:14px}summary{font-weight:bold;cursor:pointer}
+#copy{padding:5px 9px;font-size:12px}
 #log{max-height:105px;overflow:auto;font-size:13px;margin-top:8px}
 #log div{padding:5px 0;border-top:1px solid #244c3c1f}
 @media(min-width:801px){main{grid-template-columns:minmax(0,min(575px,70vh)) 315px;justify-content:center}}
@@ -62,8 +63,8 @@ tr.best{background:#e2ebd6;font-weight:700}
 <div class="row"><h2>Classement Elo</h2><button id="close" aria-label="Fermer">×</button></div>
 <p id="match"></p>
 <table><thead><tr><th>Itération</th><th>Elo</th><th>Statut</th></tr></thead><tbody id="ratings"></tbody></table>
-<p>Chaque candidat débute à 1 500 Elo. Il doit marquer au moins 55 % sur 32 parties pour devenir champion. Chaque ouverture est jouée dans les deux camps.</p>
-<p>Les cotes sont indicatives et propres à ce tournoi. Le champion est choisi sur le résultat du duel.</p>
+<p>Un candidat doit marquer au moins 55 % des points pour devenir champion. Les nouveaux duels comportent 32 ouvertures jouées dans les deux camps, soit 64 parties.</p>
+<p>Les cotes sont estimées à partir de tous les résultats du tournoi, anciens et nouveaux moteurs confondus. Le titre se joue en duel.</p>
 </dialog>
 <main>
 <section>
@@ -81,7 +82,7 @@ tr.best{background:#e2ebd6;font-weight:700}
 <label class="row">Recherche<select id="level"><option value="32">32 simulations</option><option value="128">128 simulations</option><option selected value="512">512 simulations</option></select></label>
 <div class="row"><button id="new" class="primary">Nouvelle partie</button><button id="undo">↶ Annuler</button></div>
 </div>
-<div><div class="label">Derniers coups</div><div id="log"></div></div>
+<div><div class="row"><div class="label">Historique</div><button id="copy" disabled>Copier la partie</button></div><div id="log"></div></div>
 <details><summary>Comment jouer ?</summary><p>Clique sur un bord pour entrer, ou sélectionne ton animal puis sa destination. La flèche indique son orientation. Pour le tourner ou le sortir, sélectionne sa case et choisis l’action.</p><p>Pousse un rocher hors du plateau. Les animaux alignés vers la poussée ajoutent un point, ceux de face en retirent un. Il faut au moins un point et autant de points que de rochers. Le dernier animal qui pousse vers le rocher gagne, même si c’est celui de l’autre camp.</p></details>
 </aside>
 </main>
@@ -110,7 +111,8 @@ function option(text,fn){
 function render(){
  const {board,legal,moves,winner,iteration}=state, end=winner!==null
  $('model').textContent='Itération '+iteration+(state.elo==null?'':' · '+state.elo+' Elo')
- $('count').textContent='Coup '+(moves.length+1)
+ $('count').textContent='MCTS-Solver · Coup '+(moves.length+1)
+ $('copy').disabled=busy||!moves.length
  $('undo').disabled=busy||moves.length<=me
  $('new').disabled=$('side').disabled=busy
  for(const p of [0,1]){
@@ -121,7 +123,7 @@ function render(){
  const choices=all.filter(m=>src===null?m.entry&&m.a===dst:!m.entry&&m.a===src&&m.b===(dst??src))
  const last=moves.length?parse(moves.at(-1)):null
  $('log').replaceChildren()
- moves.slice(-5).reverse().forEach((m,i)=>{
+ moves.slice().reverse().forEach((m,i)=>{
   const div=document.createElement('div'), n=moves.length-i
   div.textContent=n+'. '+((n-1)%2===me?'Toi':'Bot')+' · '+parse(m).desc;$('log').append(div)
  })
@@ -178,12 +180,23 @@ async function request(moves,bot=0,opponent=state?.opponent){
  if(!res.ok)throw Error('Erreur '+res.status)
  return res.json()
 }
+let budgets=[]
+$('copy').onclick=async()=>{
+ const text=JSON.stringify({engine:'solver-v3',iteration:state.iteration,human:me,
+  simulations:budgets.slice(0,state.moves.length),moves:state.moves})
+ try{
+  await navigator.clipboard.writeText(text)
+  $('copy').textContent='Partie copiée'
+  setTimeout(()=>{$('copy').textContent='Copier la partie'},2200)
+ }catch(e){window.prompt('Copie cette partie',text)}
+}
 async function turn(history,fresh=false){
  if(busy)return
  busy=true;src=dst=null
  try{
+  budgets.length=history.length
   state=await request(history,0,fresh?null:state?.opponent)
-  if(state.winner===null&&state.moves.length%2!==me){render();state=await request(history,+$('level').value)}
+  if(state.winner===null&&state.moves.length%2!==me){render();const sims=+$('level').value;budgets[history.length]=sims;state=await request(history,sims)}
   busy=false;render();refreshRanking().catch(()=>{})
  }catch(e){busy=false;$('title').textContent='Connexion interrompue';$('hint').textContent='Vérifie le serveur et recharge la page.'}
 }

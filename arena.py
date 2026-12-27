@@ -18,8 +18,8 @@ from sync_model import safe_path
 
 BASE = Path(__file__).resolve().parent
 STORE = BASE / "models" / "arena"
-PAIRS = 16
-SIMS = 32
+PAIRS = 32
+SIMS = 96
 
 
 def decode(raw):
@@ -37,8 +37,8 @@ def model(key):
     return decode((STORE / (key + ".pt")).read_bytes())[0]
 
 
-def openings():
-    rng = np.random.default_rng(20261227)
+def openings(seed=20261227):
+    rng = np.random.default_rng(seed)
     first = rules.moves(rules.initial_board(), 0, 5, GEO)
     for i in rng.choice(len(first), PAIRS, replace=False):
         board = first[i][1][1]
@@ -46,10 +46,10 @@ def openings():
         yield seconds[int(rng.integers(len(seconds)))][1][1]
 
 
-def duel(champion, challenger):
+def duel(champion, challenger, seed=20261227):
     """Both networks play each opening with both colours. Results for challenger."""
     rng = np.random.default_rng(0)
-    active = [(board, side) for board in openings() for side in (0, 1)]
+    active = [(board, side) for board in openings(seed) for side in (0, 1)]
     wins = losses = 0
     for ply in range(2, 200):
         remaining = []
@@ -74,12 +74,8 @@ def duel(champion, challenger):
     return wins, 2 * PAIRS - wins - losses, losses
 
 
-def decision(w, d, l, rating):
-    # Batch Elo. Each unseen candidate starts at 1500. K=12 per game.
-    points = w + .5 * d
-    expected = (w + d + l) / (1 + 10 ** ((rating - 1500) / 400))
-    delta = round(12 * (points - expected))
-    return points >= .55 * (w + d + l), 1500 + delta, rating - delta
+def promoted(w, d, l):
+    return w + .5 * d >= .55 * (w + d + l)
 
 
 def history():
@@ -87,11 +83,39 @@ def history():
 
 
 def leaderboard(rows):
-    scores = {}
-    for row in rows:
-        scores[row["key"]] = dict(iteration=row["iteration"], elo=row["elo"])
-        if row.get("against"):
-            scores[row["against"]]["elo"] = row["opponent_elo"]
+    """Fit regularized Bradley-Terry strengths to all recorded head-to-head scores."""
+    scores = {r["key"]: dict(iteration=r["iteration"], elo=r["elo"]) for r in rows}
+    keys = list(scores)
+    index = {k: i for i, k in enumerate(keys)}
+    matches = [r for r in rows if "wins" in r]
+    if not matches:
+        for r in rows:
+            if "against" in r:
+                scores[r["against"]]["elo"] = r["opponent_elo"]
+        return scores
+    # Unit Gaussian prior in log-odds space keeps perfect results finite.
+    x = np.zeros(len(keys))
+    for _ in range(25):
+        grad = x.copy()
+        hessian = np.eye(len(x))
+        for r in matches:
+            i, j = index[r["key"]], index[r["against"]]
+            total = r["wins"] + r["draws"] + r["losses"]
+            p = 1 / (1 + np.exp(x[j] - x[i]))
+            error = total * p - r["wins"] - .5 * r["draws"]
+            grad[i] += error
+            grad[j] -= error
+            curvature = total * p * (1 - p)
+            hessian[i, i] += curvature
+            hessian[j, j] += curvature
+            hessian[i, j] -= curvature
+            hessian[j, i] -= curvature
+        delta = np.linalg.solve(hessian, grad)
+        x -= delta
+        if np.max(np.abs(delta)) < 1e-8:
+            break
+    for i, key in enumerate(keys):
+        scores[key]["elo"] = round(1500 + 400 * float(x[i]) / np.log(10))
     return scores
 
 
@@ -111,10 +135,13 @@ def evaluate(raw):
         best = rows[-1]["champion"]
         scores = leaderboard(rows)
         print("Duel", step, "vs", scores[best]["iteration"], flush=True)
-        w, d, l = duel(model(best), net)
-        promote, elo, other = decision(w, d, l, scores[best]["elo"])
-        event.update(against=best, wins=w, draws=d, losses=l, sims=SIMS,
-                     elo=elo, opponent_elo=other, champion=key if promote else best)
+        seed = 120000 + len(rows)
+        w, d, l = duel(model(best), net, seed)
+        promote = promoted(w, d, l)
+        event.update(against=best, wins=w, draws=d, losses=l, sims=SIMS, seed=seed, engine="solver-v3",
+                     champion=key if promote else best)
+        fit = leaderboard(rows + [event])
+        event.update(elo=fit[key]["elo"], opponent_elo=fit[best]["elo"])
     event["date"] = datetime.now(timezone.utc).isoformat()
     dest = STORE / f"result-{len(rows):06}.json"
     tmp = dest.with_suffix(".tmp")
@@ -136,9 +163,18 @@ def run(source, interval):
     STORE.mkdir(exist_ok=True, parents=True)
     for path in sorted(STORE.parent.glob("siam-*.pt")):
         evaluate(path.read_bytes())
+    previous = None
     while source:
         try:
-            evaluate(fetch(source))
+            remote = safe_path(source)
+            if not remote.endswith(".pt") or remote.startswith("-"):
+                raise ValueError("Invalid checkpoint")
+            signature = subprocess.check_output(
+                ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+                 source.split(":")[0], "stat", "-c", "%i:%Y:%s", remote], timeout=20)
+            if signature != previous:
+                evaluate(fetch(source))
+                previous = signature
         except Exception as exc:
             print("Sync/evaluation failed, retrying:", repr(exc), flush=True)
         time.sleep(interval)

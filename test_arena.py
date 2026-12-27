@@ -1,20 +1,43 @@
+import json
+from pathlib import Path
+import tempfile
 import unittest
+
+import arena
+import play
 from unittest.mock import patch
 
-from arena import decision, leaderboard, openings
+from arena import promoted, leaderboard, openings
 from play import choose
 
 
 class Tournament(unittest.TestCase):
     def test_paired_openings(self):
         starts = list(openings())
-        self.assertEqual(len(set(starts)), 16)
+        self.assertEqual(len(set(starts)), 32)
         self.assertEqual(starts, list(openings()))
 
+    def test_live_ranking_from_disk(self):
+        with tempfile.TemporaryDirectory() as path, patch.object(arena, "STORE", Path(path)):
+            self.assertEqual(play.ranking(), {})
+            row = dict(key="a", champion="a", iteration=4, elo=1500)
+            (arena.STORE / "result-000000.json").write_text(json.dumps(row))
+            self.assertEqual(play.ranking()["scores"]["a"]["iteration"], 4)
+            self.assertEqual(play.ranking()["champion"], "a")
+
     def test_scoring(self):
-        self.assertFalse(decision(17, 0, 15, 1500)[0])
-        self.assertTrue(decision(16, 4, 12, 1500)[0])
-        self.assertEqual(decision(0, 32, 0, 1500), (False, 1500, 1500))
+        self.assertFalse(promoted(17, 0, 15))
+        self.assertTrue(promoted(16, 4, 12))
+        self.assertFalse(promoted(0, 32, 0))
+
+    def test_rating_uses_all_games(self):
+        rows = [dict(key="a", iteration=4, elo=1500),
+                dict(key="b", iteration=12, elo=1500, against="a", wins=32, draws=0, losses=0),
+                dict(key="c", iteration=15, elo=1500, against="b", wins=16, draws=0, losses=16)]
+        ranks = leaderboard(rows)
+        self.assertGreater(ranks["c"]["elo"], ranks["a"]["elo"])
+        self.assertLess(ranks["a"]["elo"], 1500)
+        self.assertNotEqual(list(openings(1)), list(openings(2)))
 
     def test_new_and_existing_games(self):
         rows = [dict(key="a", iteration=4, elo=1500),
