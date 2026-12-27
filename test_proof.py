@@ -22,6 +22,19 @@ class Solver(unittest.TestCase):
         torch.set_num_threads(1)
         self.rng = np.random.default_rng(99)
 
+    def test_game_audit(self):
+        from analyse_game import analyse
+        moves = ["enter 2 0", "enter 14 3", "enter-push 2 0", "enter 10 1",
+                 "enter-push 2 0", "enter 3 1", "enter-push 2 0",
+                 "enter-push 3 0", "enter-push 2 0"]
+        result = analyse({"moves": moves})
+        self.assertEqual(result["winner"], 0)
+        mistake, = result["mistakes"]
+        self.assertEqual((mistake["ply"], mistake["proof"]), (6, -4))
+        self.assertEqual(set(mistake["alternatives"]), {"enter 21 1", "enter 23 3"})
+        with self.assertRaises(ValueError):
+            analyse({"moves": moves + ["exit 2"]})
+
     def test_defence_both_axes(self):
         b = trap()
         boards = [tuple(CELL[k, np.asarray(b)[SOURCE[k]]].tolist()) for k in range(8)]
