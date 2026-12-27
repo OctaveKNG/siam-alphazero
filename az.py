@@ -6,6 +6,7 @@ import torch
 from torch import nn
 
 import siam_rules as rules
+from tactics import candidates
 
 GEO = rules.Geometry()
 ACTIONS = 33 * 25
@@ -69,13 +70,26 @@ class Node:
         self.w = np.zeros(len(moves))
         self.children = {}
         self.total = 0
+        self.allowed = None
+        self.refuted = np.zeros(len(moves), dtype=bool)
         self.win = next((i for i, r in enumerate(self.results) if r == ("end", 0)), None)
+
+    def protect(self):
+        self.allowed = np.asarray(candidates(self.results))
+        weights = self.p[self.allowed].astype(np.float64)
+        self.p = np.zeros(len(self.results))
+        self.p[self.allowed] = (weights + 1e-8) / (weights.sum() + len(weights)*1e-8)
 
     def select(self, c):
         if self.win is not None:
             return self.win
         q = self.w / np.maximum(1, self.n)
-        return int(np.argmax(q + c * np.sqrt(1 + self.total) * self.p / (1 + self.n)))
+        scores = q + c * np.sqrt(1 + self.total) * self.p / (1 + self.n)
+        if self.allowed is not None:
+            return int(self.allowed[np.argmax(scores[self.allowed])])
+        if self.refuted.any() and not self.refuted.all():
+            scores[self.refuted] = -np.inf
+        return int(np.argmax(scores))
 
 
 @torch.inference_mode()
@@ -96,9 +110,11 @@ def backup(path, value):
 def search(net, boards, device, simulations, rng, c=1.5, noise=True):
     logits, _ = evaluate(net, boards, device)
     roots = [Node(b, l) for b, l in zip(boards, logits)]
-    if noise:
-        for root in roots:
-            root.p = .75 * root.p + .25 * rng.dirichlet([.15] * len(root.p))
+    for root in roots:
+        root.protect()
+        if noise:
+            ids = root.allowed
+            root.p[ids] = .65 * root.p[ids] + .25 * rng.dirichlet([.15] * len(ids)) + .10 / len(ids)
     for _ in range(simulations):
         leaves, paths = [], []
         for node in roots:
@@ -109,6 +125,8 @@ def search(net, boards, device, simulations, rng, c=1.5, noise=True):
                 kind, result = node.results[i]
                 if kind == "end":
                     # Value for next player, including pushes that lose immediately.
+                    if result == 1:
+                        node.refuted[i] = True
                     backup(path, 1 if result == 1 else -1)
                     break
                 if i not in node.children:
@@ -120,28 +138,63 @@ def search(net, boards, device, simulations, rng, c=1.5, noise=True):
             logits, values = evaluate(net, leaves, device)
             for path, board, l, v in zip(paths, leaves, logits, values):
                 parent, i = path[-1]
-                parent.children[i] = Node(board, l)
-                backup(path, float(v))
+                child = parent.children[i] = Node(board, l)
+                if child.win is not None:
+                    parent.refuted[i] = True
+                    backup(path, 1.)
+                else:
+                    backup(path, float(v))
     return roots
 
 
-def selfplay(net, device, games, simulations, limit, rng, explore=20):
+def starting_board(rng, plies):
+    # Even-length prefixes keep the first player on move. Never train on
+    # a random opening as though its moves were chosen by the expert.
+    board = rules.initial_board()
+    for _ in range(plies):
+        results = [r for _, r in rules.moves(board, 0, 5, GEO)]
+        kind, b = results[rng.choice(candidates(results))]
+        if kind == "end":
+            return rules.initial_board()
+        board = rules.swap_colours(b)
+    return board
+
+
+def selfplay(net, device, games, simulations, limit, rng, explore=20,
+             diversify=True, report=None):
     net.eval()
-    active = [(rules.initial_board(), []) for _ in range(games)]
+    prefixes = [0 if not diversify or i % 2 == 0 else int(rng.choice([2, 4, 6]))
+                for i in range(games)]
+    active = [(starting_board(rng, k), [], bool(k)) for k in prefixes]
+    if report is not None:
+        report.update(standard=[0, 0, 0], varied=[0, 0, 0], standard_length=0, varied_length=0)
     samples, stats = [], [0, 0, 0]
     for ply in range(limit):
-        roots = search(net, [b for b, _ in active], device, simulations, rng)
+        roots = search(net, [b for b, _, _ in active], device, simulations, rng)
         remaining = []
-        for (board, history), root in zip(active, roots):
+        for (board, history, varied), root in zip(active, roots):
             policy = (root.n / simulations).astype(np.float32)
             history.append((board, root.ids, policy))
-            i = rng.choice(len(policy), p=policy) if ply < explore else root.n.argmax()
+            if ply < explore:
+                play = policy.astype(np.float64)
+                if diversify and ply < 10:
+                    play = play ** .75
+                    play /= play.sum()
+                    play *= .88
+                    play[root.allowed] += .12 / len(root.allowed)
+                i = rng.choice(len(play), p=play / play.sum())
+            else:
+                i = root.n.argmax()
             kind, outcome = root.results[i]
             if kind != "end" and ply + 1 < limit:
-                remaining.append((rules.swap_colours(outcome), history))
+                remaining.append((rules.swap_colours(outcome), history, varied))
                 continue
             winner = (ply % 2) ^ outcome if kind == "end" else 2
             stats[winner] += 1
+            if report is not None:
+                group = "varied" if varied else "standard"
+                report[group][winner] += 1
+                report[group + "_length"] += len(history)
             for t, state in enumerate(history):
                 z = 0 if winner == 2 else (1 if t % 2 == winner else -1)
                 samples.append((*state, z))

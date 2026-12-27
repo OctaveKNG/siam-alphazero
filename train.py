@@ -24,6 +24,11 @@ def batch(memory, size, rng, device):
     return [torch.as_tensor(a, device=device) for a in (boards, policy, values)]
 
 
+def update_budget(fresh, batch_size, maximum):
+    # Limit reuse when games get short, even with a large replay buffer.
+    return max(1, min(maximum, 2 * fresh // batch_size))
+
+
 def update(model, opt, data):
     boards, policy, values = data
     logits, pred = model(boards)
@@ -71,16 +76,22 @@ def train(a):
         del memory[:-a.capacity]
         model.train()
         losses = torch.zeros(2, device=device)
-        for _ in range(a.updates):
+        fresh = len(samples)
+        if world > 1:
+            count = torch.tensor(fresh, device=device)
+            dist.all_reduce(count)
+            fresh = int(count.item()) // world
+        updates = update_budget(fresh, a.batch, a.updates)
+        for _ in range(updates):
             losses += update(model, opt, batch(memory, a.batch, rng, device))
-        metrics = torch.cat((losses / (a.updates * world),
+        metrics = torch.cat((losses / (updates * world),
                              torch.tensor(stats + [len(samples)], device=device)))
         if world > 1:
             dist.all_reduce(metrics)
         if rank == 0:
             pi, v, e, r, draws, n = metrics.tolist()
             print(f"{step} pi={pi:.4f} v={v:.4f} E/R/cap={e:g}/{r:g}/{draws:g} "
-                  f"positions={n:g} seconds={time.monotonic()-begin:.2f}", flush=True)
+                  f"positions={n:g} updates={updates} seconds={time.monotonic()-begin:.2f}", flush=True)
             state = dict(iteration=step, model=net.state_dict(),
                          optimizer=opt.state_dict(), config=vars(a))
             tmp = out / "latest.tmp"

@@ -38,7 +38,13 @@ class Tests(unittest.TestCase):
 
         boards = [r.from_str(row + "." * 20) for row in ("..Ee#", "..En#")]
         roots = az.search(Fixed(), boards, "cpu", 1, self.rng, noise=False)
-        self.assertEqual([x.w.sum() for x in roots], [-1, 1])
+        self.assertEqual(roots[1].w.sum(), 1)
+        # Giving the opponent the rock is now rejected at the root, even
+        # with an overwhelming logit. Check its backup separately.
+        losing = roots[0].ids.tolist().index(az.action("push 2 1"))
+        self.assertEqual(roots[0].n[losing], 0)
+        az.backup([(roots[0], losing)], 1)
+        self.assertEqual(roots[0].w[losing], -1)
 
     def test_actions(self):
         board = r.initial_board()

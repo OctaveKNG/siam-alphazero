@@ -154,3 +154,39 @@ et probabilités de visite, en conservant le masque des coups illégaux. La vale
 du point de vue du joueur au trait est inchangée. Le tampon reste de taille fixe.
 Le test test_symmetry.py vérifie la cohérence avec les règles pour les six
 familles de coups. Le tournoi et les parties humaines gardent leur repère initial.
+
+## Correction de l’autojeu
+
+La moitié des parties de chaque lot pair commence à la position standard.
+Les autres utilisent 2, 4 ou 6 demi-coups aléatoires légaux. Ces préfixes ne
+contribuent pas aux cibles. Pendant les dix premiers demi-coups exploratoires,
+l’action jouée mélange les visites tempérées avec 12 % de choix uniforme
+parmi les candidats tactiques. La politique cible conserve les visites MCTS.
+À la racine, la recherche privilégie une victoire immédiate et évite de donner
+la victoire au prochain coup si une défense existe. Le test du détecteur
+compare ses résultats au moteur de référence pour les deux camps.
+
+Le nombre de mises à jour est plafonné par la quantité de positions fraîches
+(environ deux tirages par nouvelle position, au minimum un lot par cycle).
+En DDP, le plafond est calculé avec la moyenne des rangs.
+
+### Calcul asynchrone sur stockage partagé privé
+
+Utiliser un dossier de lots neuf et privé, un seul apprenant et un numéro distinct
+par producteur sur chaque machine. Le chemin partagé des poids doit être
+réservé à ce calcul. Exemple depuis la racine du dépôt, avec une sauvegarde
+existante du réseau standard 64×5 et un répertoire runs/mixed déjà créé.
+
+```bash
+python fleet_train.py runs/mixed learn --resume runs/seed.pt --latest runs/mixed/latest.pt --target 1000
+python fleet_train.py runs/mixed 0 --latest runs/mixed/latest.pt
+```
+
+Lancer les commandes simultanément dans des processus distincts. Chaque producteur
+utilise un cœur CPU et 96 simulations par coup. L’apprenant reprend les poids et
+l’état AdamW avec un taux de 0,0005. Le tampon commence vide. Les lots en retard
+de plus de 32 versions sont ignorés. Chaque ligne JSON indique les totaux de
+parties et de positions depuis la reprise. Les champs standard_* et varied_*
+portent sur le cycle courant et distinguent victoires par camp, parties tronquées
+et longueur totale hors préfixes. Les résultats d’autojeu servent à détecter les
+déséquilibres. Pour mesurer la force de jeu, utiliser les duels à camps inversés.
