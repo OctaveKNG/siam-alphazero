@@ -9,6 +9,7 @@ import torch
 import torch.distributed as dist
 from torch.nn.parallel import DistributedDataParallel
 
+from symmetry import augment
 from az import ACTIONS, Net, selfplay
 
 
@@ -19,6 +20,7 @@ def batch(memory, size, rng, device):
     for i, index in enumerate(rng.integers(len(memory), size=size)):
         boards[i], ids, probs, values[i] = memory[index]
         policy[i, ids] = probs
+    boards, policy = augment(boards, policy, rng.integers(8, size=size))
     return [torch.as_tensor(a, device=device) for a in (boards, policy, values)]
 
 

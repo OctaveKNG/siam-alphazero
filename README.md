@@ -114,3 +114,43 @@ python play.py
 
 Le modèle reste fixe pendant la session. Pour comparer deux versions, démarrer
 la seconde avec un autre port, par exemple `python play.py --port 8766`.
+
+## Jouer contre le champion
+
+Lancer un seul évaluateur sur le PC, dans un terminal séparé. Il traite les
+copies locales siam-*.pt, puis échantillonne la dernière sauvegarde du serveur
+SSH toutes les 120 secondes après chaque évaluation. Remplacer HOST par le
+nom du serveur. Le dossier models/arena conserve les versions et les résultats.
+Les poids, les journaux et les résultats locaux sont ignorés par Git.
+
+```bash
+python arena.py --source HOST:siam-alphazero/runs/fleet/latest.pt
+```
+
+Sans --source, seules les copies locales sont évaluées. Pour le jeu, lancer
+`python play.py`. En présence de résultats, chaque nouvelle partie prend le
+champion courant, y compris après un changement de camp. Les coups suivants
+et les annulations gardent son identifiant. Le bouton Classement indique le
+champion et le modèle en jeu. Avec --model, le serveur reste sur les poids
+explicitement choisis. Le navigateur propose 512 simulations par défaut.
+
+Le premier modèle sert de référence. Le tournoi compare les nouveaux candidats
+sur 16 ouvertures fixes de deux demi-coups, avec inversion des camps, 32 simulations
+par coup sans bruit et une limite de 200 demi-coups. Une nulle rapporte un
+demi-point. La promotion exige au moins 55 % des points. Une victoire serrée
+peut ainsi laisser le titre au champion. Les cotes Elo locales démarrent à 1500
+et sont mises à jour par lot de 32 parties avec K=12 par partie. Ce classement
+est indicatif et peut différer du titre. Les résultats dépendent des ouvertures
+et du budget de recherche. Seules les sauvegardes effectivement évaluées
+participent. Une erreur SSH conserve les résultats et entraîne une nouvelle
+tentative au cycle suivant. L'évaluateur doit rester actif pour la synchronisation.
+
+## Augmentation des données
+
+À chaque tirage dans le tampon, train.batch applique indépendamment à chaque
+position une des huit symétries du carré choisie uniformément. L'identité est
+incluse. La transformation permute cases, orientations, déplacements, actions
+et probabilités de visite, en conservant le masque des coups illégaux. La valeur
+du point de vue du joueur au trait est inchangée. Le tampon reste de taille fixe.
+Le test test_symmetry.py vérifie la cohérence avec les règles pour les six
+familles de coups. Le tournoi et les parties humaines gardent leur repère initial.

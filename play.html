@@ -44,8 +44,27 @@ details{font-size:14px}summary{font-weight:bold;cursor:pointer}
 #log div{padding:5px 0;border-top:1px solid #244c3c1f}
 @media(min-width:801px){main{grid-template-columns:minmax(0,min(575px,70vh)) 315px;justify-content:center}}
 @media(max-width:800px){header{height:64px}h1{font-size:25px}header small{font-size:9px}main{display:flex;flex-direction:column;gap:14px;padding:4px 14px 28px}section,aside{width:min(100%,520px)}aside{gap:12px}.card{padding:15px}.player{font-size:13px;padding:9px 0}.coord{font-size:9px}#frame{padding:5px}}
+#model{text-align:right;line-height:1.75}
+#rank{padding:6px 12px;font-size:13px;border-radius:20px}
+#badge{display:flex;align-items:center;gap:12px}
+dialog{background:#f9f6ec;color:#163d34;border:0;border-radius:18px;padding:24px;width:min(470px,94%);box-shadow:0 12px 50px #102e2455}
+dialog::backdrop{background:#102e2488}
+table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums;margin:18px 0}
+th,td{padding:8px 6px;border-bottom:1px solid #163d3422}
+th:first-child,td:first-child{text-align:left}
+tr.best{background:#e2ebd6;font-weight:700}
+#notice{font-size:13px;color:#ffe1a0}
+#notice:empty{display:none}
+@media(max-width:600px){#badge{gap:5px}#rank{padding:4px 7px;font-size:11px}header{padding:0 10px}h1{font-size:20px;letter-spacing:3px}#model{max-width:118px;letter-spacing:.5px}}
 </style>
-<header><h1><span>✥</span> SIAM</h1><small id="model">AlphaZero</small></header>
+<header><h1><span>✥</span> SIAM</h1><div id="badge"><small id="model">AlphaZero</small><button id="rank" hidden>Classement</button></div></header>
+<dialog id="league">
+<div class="row"><h2>Classement Elo</h2><button id="close" aria-label="Fermer">×</button></div>
+<p id="match"></p>
+<table><thead><tr><th>Itération</th><th>Elo</th><th>Statut</th></tr></thead><tbody id="ratings"></tbody></table>
+<p>Chaque candidat débute à 1 500 Elo. Il doit marquer au moins 55 % sur 32 parties pour devenir champion. Chaque ouverture est jouée dans les deux camps.</p>
+<p>Les cotes sont indicatives et propres à ce tournoi. Le champion est choisi sur le résultat du duel.</p>
+</dialog>
 <main>
 <section>
 <div class="player" id="top"></div>
@@ -55,11 +74,11 @@ details{font-size:14px}summary{font-weight:bold;cursor:pointer}
 <aside>
 <div id="status" class="card" aria-live="polite">
 <small id="count"></small><h2 id="title">Chargement…</h2>
-<p id="hint"></p><div id="options"></div>
+<p id="hint"></p><div id="options"></div><p id="notice"></p>
 </div>
 <div class="card">
 <label class="row">Ton camp<select id="side"><option value="0">Éléphants</option><option value="1">Rhinocéros</option></select></label>
-<label class="row">Recherche<select id="level"><option value="32">32 simulations</option><option selected value="128">128 simulations</option><option value="512">512 simulations</option></select></label>
+<label class="row">Recherche<select id="level"><option value="32">32 simulations</option><option value="128">128 simulations</option><option selected value="512">512 simulations</option></select></label>
 <div class="row"><button id="new" class="primary">Nouvelle partie</button><button id="undo">↶ Annuler</button></div>
 </div>
 <div><div class="label">Derniers coups</div><div id="log"></div></div>
@@ -90,7 +109,7 @@ function option(text,fn){
 }
 function render(){
  const {board,legal,moves,winner,iteration}=state, end=winner!==null
- $('model').textContent='AlphaZero · itération '+iteration
+ $('model').textContent='Itération '+iteration+(state.elo==null?'':' · '+state.elo+' Elo')
  $('count').textContent='Coup '+(moves.length+1)
  $('undo').disabled=busy||moves.length<=me
  $('new').disabled=$('side').disabled=busy
@@ -134,23 +153,43 @@ function render(){
  for(const m of choices)option(m.k==='exit'?'Sortir':m.k==='rotate'?'Tourner '+arrows[m.d]:m.k==='push'?'Pousser '+arrows[m.d]:m.k==='enter-push'?'Entrer en force '+arrows[m.d]:arrows[m.d],()=>play(m.label))
  if(src!==null||dst!==null)option('×',()=>{src=dst=null;render()})
 }
-async function request(moves,bot=0){
- const res=await fetch('/turn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({moves,bot})})
+async function refreshRanking(){
+ const table=await (await fetch('/ranking')).json()
+ if(!table.champion)return
+ $('rank').hidden=false
+ const {scores,champion,last}=table
+ $('notice').textContent=state&&state.opponent!==champion?'Prochaine partie contre l’itération '+scores[champion].iteration+'.':''
+ $('match').textContent=last.against?
+  'Dernier duel · '+last.iteration+' contre '+scores[last.against].iteration+' — '+last.wins+' V, '+last.draws+' N, '+last.losses+' D pour la '+last.iteration+'.':
+  'Première confrontation en attente.'
+ $('ratings').replaceChildren()
+ for(const [key,score] of Object.entries(scores).sort((a,b)=>b[1].elo-a[1].elo)){
+  const row=$('ratings').insertRow()
+  if(key===champion)row.className='best'
+  const role=[key===champion?'Champion':'',key===state?.opponent?'En jeu':''].filter(Boolean).join(' · ')
+  for(const value of [score.iteration,score.elo,role])row.insertCell().textContent=value
+ }
+}
+$('rank').onclick=()=>{refreshRanking().catch(()=>{});$('league').showModal()}
+$('close').onclick=()=>$('league').close()
+setInterval(()=>refreshRanking().catch(()=>{}),30000)
+async function request(moves,bot=0,opponent=state?.opponent){
+ const res=await fetch('/turn',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({moves,bot,opponent})})
  if(!res.ok)throw Error('Erreur '+res.status)
  return res.json()
 }
-async function turn(history){
+async function turn(history,fresh=false){
  if(busy)return
  busy=true;src=dst=null
  try{
-  state=await request(history)
+  state=await request(history,0,fresh?null:state?.opponent)
   if(state.winner===null&&state.moves.length%2!==me){render();state=await request(history,+$('level').value)}
-  busy=false;render()
+  busy=false;render();refreshRanking().catch(()=>{})
  }catch(e){busy=false;$('title').textContent='Connexion interrompue';$('hint').textContent='Vérifie le serveur et recharge la page.'}
 }
 function play(label){turn([...state.moves,label])}
-$('new').onclick=()=>turn([])
-$('side').onchange=()=>{me=+$('side').value;turn([])}
+$('new').onclick=()=>turn([],true)
+$('side').onchange=()=>{me=+$('side').value;turn([],true)}
 $('undo').onclick=()=>turn(state.moves.slice(0,-(state.moves.length%2===me?2:1)))
 turn([])
 </script>
